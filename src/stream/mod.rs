@@ -16,8 +16,93 @@
 // License along with this program.  If not, see
 // <https://www.gnu.org/licenses/>.
 
-//! Core traits and utilities for streams.
-pub mod test;
+//! Core trait API for streams.
+//!
+//! This module defines the core traits for the streams API.  Streams
+//! is inspired by the "reactive streams" abstraction found in
+//! functional programming languages; however, this API differs from
+//! reactive streams in that it is designed primariry for network
+//! communication, and it treats batching as the fundamental
+//! abstraction at the cost of additional (necessary) complexity.
+//!
+//! Streams are composable objects that generate or consume message
+//! objects of arbitrary type.  The idea behind streams is to use the
+//! different stream combinators to construct a stream that satisfies
+//! the needs of the particular application.  There are two parallel
+//! but interrelated trait hierarchies in the streams API: the "push"
+//! side and the "pull" side.  The "push" side deals with sending
+//! messages, and is the more complex of the two.  The "pull" side
+//! deals with receiving messages.
+//!
+//! *This API will likely be subject to future refactoring.*
+//!
+//! # Pull API
+//!
+//! The foundational trait in the "pull" API is [`PullStream`].  This
+//! trait provides a [`pull`](PullStream::pull) function for obtaining
+//! messages.
+//!
+//! ## Obtaining [`PullStream`]s
+//!
+//! Instances of [`PullStream`] are obtained in one of two ways:
+//!
+//! - They can be obtained from the
+//!   [`ChannelsListen::listen`](crate::channels::ChannelsListen::listen)
+//!   function.
+//!
+//! - They can be created as a byproduct of the
+//!   [`PushStreamPrivate::select`] or [`PushStreamShared::select`]
+//!   functions.
+//!
+//! # Push API
+//!
+//! The core of the push API centers around generating, populating,
+//! and completing batches of messages.  This API is designed so that
+//! an implementation that does not do batching at all (such as
+//! [`DatagramCodecStream`](crate::codec::DatagramCodecStream)) incurs
+//! no additional overhead from the batching API.
+//!
+//! Additionally, a second, smaller API exists for sending fragments.
+//! This is used by
+//! [`LargeObjProto`](crate::large_obj::LargeObjProto).
+//!
+//! ## Batching API
+//!
+//! The following is an overview of the trait hierarchy:
+//!
+//! - The [`PushStream`] trait serves as the base of the trait
+//!   hierarchy.  It provides functionality for finishing and cancelling
+//!   batches.
+//!
+//! - The [`PushStreamAdd`] trait provides functionality for adding
+//!   messages to a batch.
+//!
+//! - Functionality for creating batches is divided into two
+//!   sub-hierarchies, depending on whether the stream has multiple
+//!   parties (shared) or not (private):
+//!
+//!   - The [`PushStreamPrivate`]/[`PushStreamShared`] traits provide
+//!     functionality for creating batches.  [`PushStreamShared`]
+//!     differs from [`PushStreamPrivate`] in that it requires a set
+//!     of parties to start a batch.
+//!
+//!   - The [`PushStreamPrivateSingle`]/[`PushStreamSharedSingle`]
+//!     traits provide single-message pushing as a derived form.
+//!
+//! ## Fragment API
+//!
+//! The fragment API is designed to work with
+//! [`LargeObjProto`](crate::large_obj::LargeObjProto)'s [`Frags`]
+//! trait in order to select and send message fragments.  It is
+//! designed around providing a [`Frags`] instance to streams, which
+//! then select which fragments to send.  There are two traits in this
+//! hierarchy, which have essentially the same interface:
+//!
+//! - The [`LargeObjStream`] provides functionality for selecting
+//!   fragments for an already existing transfer.
+//!
+//! - The [`LargeObjOfferStream`] provides functionality for selecting
+//!   fragments for starting a new transfer.
 
 use std::cell::RefCell;
 use std::cmp::Ordering;
@@ -54,16 +139,23 @@ use crate::error::ErrorReportInfo;
 use crate::frags::Frags;
 use crate::large_obj::LargeObjID;
 
+#[doc(hidden)]
+pub mod test;
+
 /// Core trait for "pull" streams.
 ///
 /// These are streams that operate as "listeners", and will wait on
 /// incoming messages.
+///
+/// # Type Parameters
+///
+/// - `T`: Type of messages.
 pub trait PullStream<T> {
-    /// Type of errors that can occur in a [pull](PullStream::pull)
+    /// Type of errors that can occur in a [`pull`](PullStream::pull)
     /// operation.
     type PullError: Debug + Display + ScopedError;
 
-    /// Wait for an incoming message.
+    /// Receive an incoming message.
     fn pull(&mut self) -> Result<T, Self::PullError>;
 }
 
@@ -71,6 +163,15 @@ pub trait PullStream<T> {
 ///
 /// This is primarily intended to allow the push-side and the
 /// pull-side to report streams to one another.
+///
+/// # Type Parameters
+///
+/// - `Party`: Type of counterparty IDs (this can be `()` if not
+///   applicable).
+///
+/// - `ID`: Type of substream IDs.
+///
+/// - `Stream`: Type of reported stream.
 pub trait StreamReporter<Party, ID, Stream>
 where
     ID: Clone + Debug + Display + Eq + Hash {
@@ -84,6 +185,14 @@ where
     /// that stream into its own data structures in place of the
     /// argument stream.  If `None` is returned, then the argument
     /// stream was accepted.
+    ///
+    /// # Parameters
+    ///
+    /// - `party`: Counterparty ID for the new stream.
+    ///
+    /// - `id`: The substream ID for the new stream.
+    ///
+    /// - `stream`: The new stream.
     fn report_stream(
         &mut self,
         party: &Party,
@@ -92,10 +201,27 @@ where
     ) -> Result<Option<Stream>, Self::ReportStreamError>;
 }
 
+/// Trait for refreshing streams.
+///
+/// This trait primarily exists for
+/// [`StreamSelector`](crate::select::StreamSelector), which must
+/// periodically refresh the name resolution for its substreams (in
+/// concrete terms, reacquire DNS names).  Other implementations of
+/// this will be passthrough or no-op implementations.
 pub trait StreamRefresh<Ctx> {
+    /// Type of retry information for
+    /// [`refresh`](StreamRefresh::refresh.)
     type RefreshRetry: RetryWhen + Clone + Debug;
+    /// Type of errors that can occur in
+    /// [`refresh`](StreamRefresh::refresh.)
     type RefreshError: RecoverableError + Debug;
 
+    /// Perform any periodic refresh that needs to be done for this
+    /// stream.
+    ///
+    /// # Parameters
+    ///
+    /// - `ctx`: The context.
     fn refresh(
         &mut self,
         ctx: &mut Ctx
@@ -104,6 +230,17 @@ pub trait StreamRefresh<Ctx> {
         Self::RefreshError
     >;
 
+    /// Retry a call to [`refresh`](StreamRefresh::refresh).
+    ///
+    /// This allows a call to [`refresh`](StreamRefresh::refresh) that
+    /// had returned a [`Retry`](RetryResult::Retry) to be retried in
+    /// an implementation-agnostic manner.
+    ///
+    /// # Parameters
+    ///
+    /// - `ctx`: The context.
+    ///
+    /// - `retry`: The retry information.
     fn retry_refresh(
         &mut self,
         ctx: &mut Ctx,
@@ -113,6 +250,18 @@ pub trait StreamRefresh<Ctx> {
         Self::RefreshError
     >;
 
+    /// Complete a call to [`refresh`](StreamRefresh::refresh) that
+    /// failed with a recoverable error.
+    ///
+    /// This allows a call to [`refresh`](StreamRefresh::refresh) that
+    /// had returned a recoverable error to be retried in an
+    /// implementation-agnostic manner.
+    ///
+    /// # Parameters
+    ///
+    /// - `ctx`: The context.
+    ///
+    /// - `errs`: The completable error.
     fn complete_refresh(
         &mut self,
         ctx: &mut Ctx,
@@ -123,9 +272,33 @@ pub trait StreamRefresh<Ctx> {
     >;
 }
 
+/// Trait for shutting down a stream.
 pub trait StreamShutdown<Chans, ID, Ctx>
 where
     Chans: ChannelsShutdown<Ctx> {
+    /// Attempt to shut down this stream.
+    ///
+    /// This will destroy the stream and return it or its substreams
+    /// to the [`Channels`](crate::channels::Channels) insatnce that
+    /// created them.
+    ///
+    /// # Parameters
+    ///
+    /// - `ctx`: The context.
+    ///
+    /// - `chans`: The [`Channels`](crate::channels::Channels)
+    ///   instance used to create this stream, or its substreams.
+    ///
+    /// # Return Value
+    ///
+    /// On success, returns a tuple consisting of the following:
+    ///
+    /// 1. A set of [`Param`](crate::channels::Channels::Param)s, if
+    ///    there are any.
+    ///
+    /// 1. The time at which
+    ///   [`shutdown_listen`](crate::channels::ChannelsShutdown::shutdown_listen)
+    ///   should be called on `chans` next.
     fn shutdown_stream(
         self,
         ctx: &mut Ctx,
@@ -149,7 +322,7 @@ where
 /// sending of single messages is then implemented as a derived form.
 /// Thus, the functionality in this trait is concerned with creating,
 /// finishing, and canceling batches.  It is expected that any type
-/// implementing this trait will also implement [PushStreamAdd], which
+/// implementing this trait will also implement [`PushStreamAdd`], which
 /// provides the functionality for adding messages to a batch.
 ///
 /// # Atomicity
@@ -167,26 +340,31 @@ pub trait PushStream<Ctx> {
     type BatchID: Clone + Debug;
     /// Type of errors that can occur when canceling a batch.
     type CancelBatchError: RecoverableError + Debug;
-    /// Type of information given by a [RetryResult] for canceling a new batch.
+    /// Type of information given by a [`RetryResult`] for canceling a
+    /// new batch.
     type CancelBatchRetry: RetryWhen + Clone + Debug;
     /// Type of errors that can occur when sending a batch.
     type FinishBatchError: RecoverableError + Debug;
-    /// Type of information given by a [RetryResult] for finishing a new batch.
+    /// Type of information given by a [`RetryResult`] for finishing a
+    /// new batch.
     type FinishBatchRetry: RetryWhen + Clone + Debug;
-    /// Type of stream flags used in [add](PushStreamAdd::add).
+    /// Type of stream flags used in [`add`](PushStreamAdd::add) and
+    /// other functions.
+    ///
+    /// This is used to prevent certain operations from being done
+    /// multiple times on the same stream, if it exists as a
+    /// substream through multiple paths.
     type StreamFlags: Default;
     /// Type of error that can occur when reporting failures.
     type ReportError: Debug + Display;
 
-    /// Create an empty
-    /// [StreamFlags](PushStream::StreamFlags).
+    /// Create an empty [`StreamFlags`](PushStream::StreamFlags).
     #[inline]
     fn empty_flags(&self) -> Self::StreamFlags {
         Self::StreamFlags::default()
     }
 
-    /// Create an empty
-    /// [StreamFlags](PushStream::StreamFlags).
+    /// Create an empty [`StreamFlags`](PushStream::StreamFlags).
     fn empty_flags_with_capacity(
         #[allow(unused_variables)] size: usize
     ) -> Self::StreamFlags {
@@ -205,7 +383,7 @@ pub trait PushStream<Ctx> {
     ///
     /// - `ctx`: Context to use.
     ///
-    /// - `flags`: A [StreamFlags](PushStream::StreamFlags) to use to avoid
+    /// - `flags`: A [`StreamFlags`](PushStream::StreamFlags) to use to avoid
     ///   finishing a substream multiple times.
     ///
     /// - `batch`: ID of the batch to finish.
@@ -216,23 +394,25 @@ pub trait PushStream<Ctx> {
         batch: &Self::BatchID
     ) -> Result<RetryResult<(), Self::FinishBatchRetry>, Self::FinishBatchError>;
 
-    /// Retry a previous call to [finish_batch](PushStream::finish_batch).
+    /// Retry a previous call to
+    /// [`finish_batch`](PushStream::finish_batch).
     ///
-    /// This allows a call to `finish_batch` that had returned a
-    /// [Retry](RetryResult::Retry) to be retried in an
+    /// This allows a call to
+    /// [`finish_batch`](PushStream::finish_batch) that had returned a
+    /// [`Retry`](RetryResult::Retry) to be retried in an
     /// implementation-agnostic manner.
     ///
     /// # Parameters
     ///
     /// - `ctx`: Context to use.
     ///
-    /// - `flags`: A [StreamFlags](PushStream::StreamFlags) to use to avoid
+    /// - `flags`: A [`StreamFlags`](PushStream::StreamFlags) to use to avoid
     ///   finishing a substream multiple times.
     ///
     /// - `batch`: ID of the batch to finish.
     ///
     /// - `retry`: Retry value from a previous
-    ///   [finish_batch](PushStream::finish_batch).
+    ///   [`finish_batch`](PushStream::finish_batch).
     fn retry_finish_batch(
         &mut self,
         ctx: &mut Ctx,
@@ -242,9 +422,10 @@ pub trait PushStream<Ctx> {
     ) -> Result<RetryResult<(), Self::FinishBatchRetry>, Self::FinishBatchError>;
 
     /// Retry a previously-failed call to
-    /// [finish_batch](PushStream::finish_batch).
+    /// [`finish_batch`](PushStream::finish_batch).
     ///
-    /// This allows a call to `finish_batch` that had returned a
+    /// This allows a call to
+    /// [`finish_batch`](PushStream::finish_batch) that had returned a
     /// recoverable error to be retried in an implementation-agnostic
     /// manner.
     ///
@@ -252,13 +433,13 @@ pub trait PushStream<Ctx> {
     ///
     /// - `ctx`: Context to use.
     ///
-    /// - `flags`: A [StreamFlags](PushStream::StreamFlags) to use to avoid
+    /// - `flags`: A [`StreamFlags`](PushStream::StreamFlags) to use to avoid
     ///   finishing a substream multiple times.
     ///
     /// - `batch`: ID of the batch to finish.
     ///
     /// - `err`: Completable error returned by a previous call to
-    ///   [finish_batch](PushStream::finish_batch).
+    ///   [`finish_batch`](PushStream::finish_batch).
     fn complete_finish_batch(
         &mut self,
         ctx: &mut Ctx,
@@ -281,7 +462,7 @@ pub trait PushStream<Ctx> {
     ///
     /// - `ctx`: Context to use.
     ///
-    /// - `flags`: A [StreamFlags](PushStream::StreamFlags) to use to avoid
+    /// - `flags`: A [`StreamFlags`](PushStream::StreamFlags) to use to avoid
     ///   canceling a substream multiple times.
     ///
     /// - `batch`: ID of the batch to finish.
@@ -292,23 +473,24 @@ pub trait PushStream<Ctx> {
         batch: &Self::BatchID
     ) -> Result<RetryResult<(), Self::CancelBatchRetry>, Self::CancelBatchError>;
 
-    /// Retry a previous call to [cancel_batch](PushStream::cancel_batch).
+    /// Retry a previous call to [`cancel_batch`](PushStream::cancel_batch).
     ///
-    /// This allows a call to `cancel_batch` that had returned a
-    /// [Retry](RetryResult::Retry) to be retried in an
+    /// This allows a call to
+    /// [`cancel_batch`](PushStream::cancel_batch) that had returned a
+    /// [`Retry`](RetryResult::Retry) to be retried in an
     /// implementation-agnostic manner.
     ///
     /// # Parameters
     ///
     /// - `ctx`: Context to use.
     ///
-    /// - `flags`: A [StreamFlags](PushStream::StreamFlags) to use to avoid
+    /// - `flags`: A [`StreamFlags`](PushStream::StreamFlags) to use to avoid
     ///   canceling a substream multiple times.
     ///
     /// - `batch`: ID of the batch to finish.
     ///
     /// - `retry`: Retry value from a previous
-    ///   [cancel_batch](PushStream::cancel_batch).
+    ///   [`cancel_batch`](PushStream::cancel_batch).
     fn retry_cancel_batch(
         &mut self,
         ctx: &mut Ctx,
@@ -318,9 +500,10 @@ pub trait PushStream<Ctx> {
     ) -> Result<RetryResult<(), Self::CancelBatchRetry>, Self::CancelBatchError>;
 
     /// Retry a previously-failed call to
-    /// [cancel_batch](PushStream::cancel_batch).
+    /// [`cancel_batch`](PushStream::cancel_batch).
     ///
-    /// This allows a call to `cancel_batch` that had returned a
+    /// This allows a call to
+    /// [`cancel_batch`](PushStream::cancel_batch) that had returned a
     /// recoverable error to be retried in an implementation-agnostic
     /// manner.
     ///
@@ -328,13 +511,13 @@ pub trait PushStream<Ctx> {
     ///
     /// - `ctx`: Context to use.
     ///
-    /// - `flags`: A [StreamFlags](PushStream::StreamFlags) to use to avoid
+    /// - `flags`: A [`StreamFlags`](PushStream::StreamFlags) to use to avoid
     ///   canceling a substream multiple times.
     ///
     /// - `batch`: ID of the batch to finish.
     ///
     /// - `err`: Completable error returned by a previous call to
-    ///   [cancel_batch](PushStream::cancel_batch).
+    ///   [`cancel_batch`](PushStream::cancel_batch).
     fn complete_cancel_batch(
         &mut self,
         ctx: &mut Ctx,
@@ -352,7 +535,7 @@ pub trait PushStream<Ctx> {
     /// Report a failure.
     ///
     /// This will report a failure back given a batch ID.  If only an
-    /// error is available, use the [PushStreamReportError] instance
+    /// error is available, use the [`PushStreamReportError`] instance
     /// instead.
     ///
     /// # Parameters
@@ -368,7 +551,7 @@ pub trait PushStream<Ctx> {
 ///
 /// This is used to propagate errors back up to a scheduling or
 /// selection mechanism, usually
-/// [StreamSelector](crate::select::StreamSelector).
+/// [`StreamSelector`](crate::select::StreamSelector).
 pub trait PushStreamReportError<Error> {
     /// Type of errors that can occur reporting the original error.
     type ReportError: Debug + Display;
@@ -388,21 +571,29 @@ pub trait PushStreamReportError<Error> {
 ///
 /// This is generally used to report errors associated with compound
 /// batches and streams, meaning, those that are composed of multilpe
-/// independent sub-streams and therefore whose batches are composed
+/// independent substreams and therefore whose batches are composed
 /// of multiple different batches on each stream.
 ///
 /// In such cases, it is necessary to have both the error and the
-/// batch, as batches may not include every sub-stream, and errors may
+/// batch, as batches may not include every substream, and errors may
 /// have only occurred on a subset of streams.
 ///
 /// An example of a case where this should be used is found in
-/// [ErrorSet](crate::error::ErrorSet) and
-/// [CompoundBatchError](crate::error::CompoundBatchError), both of
+/// [`ErrorSet`](crate::error::ErrorSet) and
+/// [`CompoundBatchError`](crate::error::CompoundBatchError), both of
 /// which are associated with
-/// [StreamMulticaster](crate::multicast::StreamMulticaster).
+/// [`StreamMulticaster`](crate::multicast::StreamMulticaster).
 pub trait PushStreamReportBatchError<Error, Batch> {
+    /// Type of errors that can occur reporting the original error.
     type ReportBatchError: Debug + Display;
 
+    /// Report an error that occurred during some stream operation.
+    ///
+    /// # Parameters
+    ///
+    /// - `batch`: The batch for which the error occurred.
+    ///
+    /// - `error`: Error to report.
     fn report_error_with_batch(
         &mut self,
         batch: &Batch,
@@ -410,14 +601,15 @@ pub trait PushStreamReportBatchError<Error, Batch> {
     ) -> Result<(), Self::ReportBatchError>;
 }
 
-/// Interface for adding messages to a batch in a [PushStream].
+/// Trait for adding messages to a batch in a [`PushStream`].
 ///
 /// This trait provides the functions for adding messages to batches
-/// created by the basic `PushStream` functionality.
+/// created by the [`PushStreamShared`]/[`PushStreamPrivate`]
+/// functionality.
 ///
 /// # Atomicity
 ///
-/// `PushStream` and its sub-traits *do not* in general guarantee
+/// [`PushStream`] and its sub-traits *do not* in general guarantee
 /// atomic semantics regarding the sending of messages.  As these
 /// traits represent an abstraction for low-level communications, it
 /// is not generally possible to make such a guarantee.  As such, this
@@ -429,12 +621,18 @@ pub trait PushStreamReportBatchError<Error, Batch> {
 /// Regarding this trait, the actual transmission of messages along
 /// the underlying channel can happen at *any point* after the message
 /// is added to the batch.  It is *not* the case that transmission can
-///  happen only when [finish_batch](PushStream::finish_batch) is
+///  happen only when [`finish_batch`](PushStream::finish_batch) is
 ///  called successfully.
+///
+/// # Type Parameters
+///
+/// - `T`: Type of messages.
+///
+/// - `Ctx`: Type of contexts.
 pub trait PushStreamAdd<T, Ctx>: PushStream<Ctx> {
     /// Type of errors that can occur when adding a message to a batch.
     type AddError: RecoverableError + Debug;
-    /// Type of information given by a [RetryResult] for adding a
+    /// Type of information given by a [`RetryResult`] for adding a
     /// message to a batch.
     type AddRetry: RetryWhen + Clone + Debug;
 
@@ -444,7 +642,7 @@ pub trait PushStreamAdd<T, Ctx>: PushStream<Ctx> {
     /// underlying channel at some point after this function is
     /// called.  The only guarantee made about the timing of the
     /// message transmission is that it will occur no later than a
-    /// successful call to [finish_batch](PushStream::finish_batch) on
+    /// successful call to [`finish_batch`](PushStream::finish_batch) on
     /// the same batch.
     ///
     /// There is *no* general guarantee that the transmission will be
@@ -456,7 +654,7 @@ pub trait PushStreamAdd<T, Ctx>: PushStream<Ctx> {
     ///
     /// - `ctx`: Context to use.
     ///
-    /// - `flags`: A [StreamFlags](PushStream::StreamFlags) to use to avoid
+    /// - `flags`: A [`StreamFlags`](PushStream::StreamFlags) to use to avoid
     ///   finishing a substream multiple times.
     ///
     /// - `msg`: Message to add.
@@ -470,24 +668,24 @@ pub trait PushStreamAdd<T, Ctx>: PushStream<Ctx> {
         batch: &Self::BatchID
     ) -> Result<RetryResult<(), Self::AddRetry>, Self::AddError>;
 
-    /// Retry a previous call to [add](PushStreamAdd::add).
+    /// Retry a previous call to [`add`](PushStreamAdd::add).
     ///
-    /// This allows a call to `add` that had returned a
-    /// [Retry](RetryResult::Retry) to be retried in an
+    /// This allows a call to [`add`](PushStreamAdd::add) that had
+    /// returned a [`Retry`](RetryResult::Retry) to be retried in an
     /// implementation-agnostic manner.
     ///
     /// # Parameters
     ///
     /// - `ctx`: Context to use.
     ///
-    /// - `flags`: A [StreamFlags](PushStream::StreamFlags) to use to avoid
+    /// - `flags`: A [`StreamFlags`](PushStream::StreamFlags) to use to avoid
     ///   finishing a substream multiple times.
     ///
     /// - `msg`: Message to add.
     ///
     /// - `batch`: ID of the batch to finish.
     ///
-    /// - `retry`: Retry value from a previous [add](PushStreamAdd::add).
+    /// - `retry`: Retry value from a previous [`add`](PushStreamAdd::add).
     fn retry_add(
         &mut self,
         ctx: &mut Ctx,
@@ -497,17 +695,17 @@ pub trait PushStreamAdd<T, Ctx>: PushStream<Ctx> {
         retry: Self::AddRetry
     ) -> Result<RetryResult<(), Self::AddRetry>, Self::AddError>;
 
-    /// Retry a previously-failed call to
-    /// [add](PushStreamAdd::add).
+    /// Retry a previously-failed call to [`add`](PushStreamAdd::add).
     ///
-    /// This allows a call to `add` that had returned a recoverable
-    /// error to be retried in an implementation-agnostic manner.
+    /// This allows a call to [`add`](PushStreamAdd::add) that had
+    /// returned a recoverable error to be retried in an
+    /// implementation-agnostic manner.
     ///
     /// # Parameters
     ///
     /// - `ctx`: Context to use.
     ///
-    /// - `flags`: A [StreamFlags](PushStream::StreamFlags) to use to avoid
+    /// - `flags`: A [`StreamFlags`](PushStream::StreamFlags) to use to avoid
     ///   finishing a substream multiple times.
     ///
     /// - `msg`: Message to add.
@@ -515,7 +713,7 @@ pub trait PushStreamAdd<T, Ctx>: PushStream<Ctx> {
     /// - `batch`: ID of the batch to finish.
     ///
     /// - `err`: Completable error returned by a previous call to
-    ///   [add](PushStreamAdd::add).
+    ///   [`add`](PushStreamAdd::add).
     fn complete_add(
         &mut self,
         ctx: &mut Ctx,
@@ -526,6 +724,7 @@ pub trait PushStreamAdd<T, Ctx>: PushStream<Ctx> {
     ) -> Result<RetryResult<(), Self::AddRetry>, Self::AddError>;
 }
 
+/// Trait for defining the type of counterparty IDs.
 pub trait PushStreamPartyID {
     /// Type of party IDs.
     ///
@@ -534,62 +733,83 @@ pub trait PushStreamPartyID {
 }
 
 /// Trait for obtaining the list of parties associated with a
-/// [PushStreamShared] instance.
+/// [`PushStreamShared`] instance.
 pub trait PushStreamParties: PushStreamPartyID {
-    /// Iterator for parties.
+    /// [`Iterator`] for parties.
     type PartiesIter: Iterator<Item = (Self::PartyID, Self::PartyInfo)>;
     /// Detailed information about a party.
     type PartyInfo;
     /// Error that can occur obtaining parties.
     type PartiesError: Debug + Display + ScopedError;
 
-    /// Get an iterator for all parties and their dense IDs.
+    /// Get an [`Iterator`] for all parties and their dense IDs.
     fn parties(&self) -> Result<Self::PartiesIter, Self::PartiesError>;
 }
 
+/// Trait for defining the type of [`Iterator`]s over generated
+/// [`PullStream`]s.
+///
+/// This exists to be a supertrait of [`PushStreamShared`], which does
+/// not depend on the type of contexts.
 pub trait PullStreamsOutput {
+    /// Type of [`Iterator`]s over generated [`PullStream`]s.
     type PullStreams: IntoIterator;
 }
 
+/// Trait for creating batches on multi-counterparty streams.
+///
+/// This trait provides the functionality for selecting substreams and
+/// creating a batch.  The preferred method for this for most
+/// applications is to use
+/// [`start_batch`](PushStreamShared::start_batch), which performs
+/// both in a single call.  This can also be done separately via the
+/// [`select`](PushStreamShared::select) and
+/// [`create_batch`](PushStreamShared::create_batch) functions.
+///
+/// # Type Parameters
+///
+/// - `Ctx`: Type of contexts.
 pub trait PushStreamShared<Ctx>:
     PushStream<Ctx> + PushStreamPartyID + PullStreamsOutput {
     /// Type of errors that can occur when selecting streams for a new
     /// batch.
     type SelectError: RecoverableError + Debug;
-    /// Type of information given by a [RetryResult] for selecting
+    /// Type of information given by a [`RetryResult`] for selecting
     /// streams for a new batch.
     type SelectRetry: RetryWhen + Clone + Debug;
     /// Type of errors that can occur when creating a new batch.
     type CreateBatchError: RecoverableError + Debug;
-    /// Type of information given by a [RetryResult] for creating a new batch.
+    /// Type of information given by a [`RetryResult`] for creating a new batch.
     type CreateBatchRetry: RetryWhen + Clone + Debug;
     /// Type of errors that can occur when creating a new batch.
     type StartBatchError: RecoverableError + Debug;
-    /// Type of information given by a [RetryResult] for creating a new batch.
+    /// Type of information given by a [`RetryResult`] for creating a new batch.
     type StartBatchRetry: RetryWhen + Clone + Debug;
-    /// Type of information given by a [RetryResult] for aborting a
+    /// Type of information given by a [`RetryResult`] for aborting a
     /// batch creation.
     type AbortBatchRetry: RetryWhen + Clone + Debug;
     /// Type of selection cache used in
-    /// [select](PushStreamShared::select).
+    /// [`select`](PushStreamShared::select).
     type Selections: Clone + Default;
     /// Type of batch cache used in
-    /// [start_batch](PushStreamShared::start_batch).
+    /// [`start_batch`](PushStreamShared::start_batch).
     type StartBatchStreamBatches: Clone + Default;
-    /// Iterator for parties.
+    /// [`Iterator`] for parties.
     type BatchPartiesIter: Iterator<Item = Self::PartyID>;
+    /// Errors that can occur getting parties for a batch.
     type BatchPartiesError: Debug + Display + ScopedError;
+    /// Type of party selections saved in an indefinite retry.
     type IndefParties: IntoIterator<Item = Self::PartyID>;
 
     /// Create an empty
-    /// [Selections](PushStreamShared::Selections).
+    /// [`Selections`](PushStreamShared::Selections).
     #[inline]
     fn empty_selections(&self) -> Self::Selections {
         Self::Selections::default()
     }
 
     /// Create an empty
-    /// [Selections](PushStreamShared::Selections).
+    /// [`Selections`](PushStreamShared::Selections) with a size hint.
     fn empty_selections_with_capacity(
         #[allow(unused_variables)] size: usize
     ) -> Self::Selections {
@@ -597,20 +817,25 @@ pub trait PushStreamShared<Ctx>:
     }
 
     /// Create an empty
-    /// [StartBatchStreamBatches](PushStreamShared::StartBatchStreamBatches).
+    /// [`StartBatchStreamBatches`](PushStreamShared::StartBatchStreamBatches).
     #[inline]
     fn empty_batches(&self) -> Self::StartBatchStreamBatches {
         Self::StartBatchStreamBatches::default()
     }
 
     /// Create an empty
-    /// [StartBatchStreamBatches](PushStreamShared::StartBatchStreamBatches).
+    /// [`StartBatchStreamBatches`](PushStreamShared::StartBatchStreamBatches).
     fn empty_batches_with_capacity(
         #[allow(unused_variables)] size: usize
     ) -> Self::StartBatchStreamBatches {
         Self::StartBatchStreamBatches::default()
     }
 
+    /// Get the parties associated with a batch.
+    ///
+    /// # Parameters
+    ///
+    /// - `batch_id`: Batch for which to get parties.
     fn batch_parties(
         &self,
         batch_id: &Self::BatchID
@@ -620,6 +845,27 @@ pub trait PushStreamShared<Ctx>:
     ///
     /// This will do any stream selection, and will record decisions
     /// in `selections`.
+    ///
+    /// # Parameters
+    ///
+    /// - `ctx`: The context.
+    ///
+    /// - `selections`:
+    ///   [`Selections`](PushStreamShared::Selections) into which to
+    ///   save selections.
+    ///
+    /// - `parties`: [`Iterator`] of parties to for which to do
+    ///   selection.
+    ///
+    /// # Return Value
+    ///
+    /// Returns a tuple consisting of the following:
+    ///
+    /// 1. A nested [`Result`]/[`RetryIndefResult`] providing a
+    ///    set of counterparty IDs that are part of the batch on
+    ///    success.
+    ///
+    /// 1. The [`PullStream`]s that were created, if any.
     fn select<'a, I>(
         &mut self,
         ctx: &mut Ctx,
@@ -640,12 +886,32 @@ pub trait PushStreamShared<Ctx>:
         I: Iterator<Item = &'a Self::PartyID>,
         Self::PartyID: 'a;
 
-    /// Retry a previous call to
-    /// [start_batch](PushStreamShared::start_batch).
+    /// Retry a previous call to [`select`](PushStreamShared::select).
     ///
-    /// This allows a call to `start_batch` that had returned a
-    /// [Retry](RetryResult::Retry) to be retried in an
-    /// implementation-agnostic manner.
+    /// This allows a call to [`select`](PushStreamShared::select)
+    /// that had returned a [`Retry`](RetryResult::Retry) to be
+    /// retried in an implementation-agnostic manner.
+    ///
+    /// # Parameters
+    ///
+    /// - `ctx`: The context.
+    ///
+    /// - `selections`:
+    ///   [`Selections`](PushStreamShared::Selections) into which to
+    ///   save selections.
+    ///
+    /// - `retry`: Retry information from the previous call to
+    ///   [`select`](PushStreamShared::select).
+    ///
+    /// # Return Value
+    ///
+    /// Returns a tuple consisting of the following:
+    ///
+    /// 1. A nested [`Result`]/[`RetryIndefResult`] providing a
+    ///    set of counterparty IDs that are part of the batch on
+    ///    success.
+    ///
+    /// 1. The [`PullStream`]s that were created, if any.
     fn retry_select(
         &mut self,
         ctx: &mut Ctx,
@@ -664,10 +930,31 @@ pub trait PushStreamShared<Ctx>:
     );
 
     /// Retry a previously-failed call to
-    /// [select](PushStreamShared::select).
+    /// [`select`](PushStreamShared::select).
     ///
     /// This allows a call to `select` that had returned a recoverable
     /// error to be retried in an implementation-agnostic manner.
+    ///
+    /// # Parameters
+    ///
+    /// - `ctx`: The context.
+    ///
+    /// - `selections`:
+    ///   [`Selections`](PushStreamShared::Selections) into which to
+    ///   save selections.
+    ///
+    /// - `err`: Completable error from the previous call to
+    ///   [`select`](PushStreamShared::select).
+    ///
+    /// # Return Value
+    ///
+    /// Returns a tuple consisting of the following:
+    ///
+    /// 1. A nested [`Result`]/[`RetryIndefResult`] providing a
+    ///    set of counterparty IDs that are part of the batch on
+    ///    success.
+    ///
+    /// 1. The [`PullStream`]s that were created, if any.
     fn complete_select(
         &mut self,
         ctx: &mut Ctx,
@@ -688,9 +975,22 @@ pub trait PushStreamShared<Ctx>:
     /// Create a new batch.
     ///
     /// This creates a new batch, referenced by a
-    /// [BatchID](PushStream::BatchID).  This is not meant to be used
-    /// directly; [start_batch](PushStreamShared::start_batch) should
-    /// be used instead.
+    /// [`BatchID`](PushStream::BatchID).  This is not meant to be
+    /// used directly in most cases;
+    /// [`start_batch`](PushStreamShared::start_batch) should be used
+    /// instead.
+    ///
+    /// # Parameters
+    ///
+    /// - `ctx`: The context.
+    ///
+    /// - `batches`:
+    ///   [`StartBatchStreamBatches`](PushStreamShared::StartBatchStreamBatches)
+    ///   into which to record batch IDs.
+    ///
+    /// - `selections`: [`Selections`](PushStreamShared::Selections)
+    ///   populated by a previous call to
+    ///   [`select`](PushStreamShared::select).
     fn create_batch(
         &mut self,
         ctx: &mut Ctx,
@@ -702,11 +1002,27 @@ pub trait PushStreamShared<Ctx>:
     >;
 
     /// Retry a previous call to
-    /// [create_batch](PushStreamShared::create_batch).
+    /// [`create_batch`](PushStreamShared::create_batch).
     ///
-    /// This allows a call to `create_batch` that had returned a
-    /// [Retry](RetryResult::Retry) to be retried in an
+    /// This allows a call to
+    /// [`create_batch`](PushStreamShared::create_batch) that had
+    /// returned a [`Retry`](RetryResult::Retry) to be retried in an
     /// implementation-agnostic manner.
+    ///
+    /// # Parameters
+    ///
+    /// - `ctx`: The context.
+    ///
+    /// - `batches`:
+    ///   [`StartBatchStreamBatches`](PushStreamShared::StartBatchStreamBatches)
+    ///   into which to record batch IDs.
+    ///
+    /// - `selections`: [`Selections`](PushStreamShared::Selections)
+    ///   populated by a previous call to
+    ///   [`select`](PushStreamShared::select).
+    ///
+    /// - `retry`: Retry information from the previous call to
+    ///   [`create_batch`](PushStreamShared::create_batch).
     fn retry_create_batch(
         &mut self,
         ctx: &mut Ctx,
@@ -719,11 +1035,27 @@ pub trait PushStreamShared<Ctx>:
     >;
 
     /// Retry a previously-failed call to
-    /// [create_batch](PushStreamShared::create_batch).
+    /// [`create_batch`](PushStreamShared::create_batch).
     ///
-    /// This allows a call to `create_batch` that had returned a
-    /// recoverable error to be retried in an implementation-agnostic
-    /// manner.
+    /// This allows a call to
+    /// [`create_batch`](PushStreamShared::create_batch) that had
+    /// returned a recoverable error to be retried in an
+    /// implementation-agnostic manner.
+    ///
+    /// # Parameters
+    ///
+    /// - `ctx`: The context.
+    ///
+    /// - `batches`:
+    ///   [`StartBatchStreamBatches`](PushStreamShared::StartBatchStreamBatches)
+    ///   into which to record batch IDs.
+    ///
+    /// - `selections`: [`Selections`](PushStreamShared::Selections)
+    ///   populated by a previous call to
+    ///   [`create_batch`](PushStreamShared::create_batch).
+    ///
+    /// - `err`: Completable error from the previous call to
+    ///   [`create_batch`](PushStreamShared::create_batch).
     fn complete_create_batch(
         &mut self,
         ctx: &mut Ctx,
@@ -738,13 +1070,35 @@ pub trait PushStreamShared<Ctx>:
     /// Start a new batch.
     ///
     /// This creates a new batch, referenced by a
-    /// [BatchID](PushStream::BatchID), to which messages can be added
-    /// using functionality in [PushStreamAdd].
+    /// [`BatchID`](PushStream::BatchID), to which messages can be added
+    /// using functionality in [`PushStreamAdd`].
     ///
     /// Depending on the implementation, this may allocate resources
     /// on the underlying stream that will need to be freed using
-    /// [finish_batch](PushStream::finish_batch) or
-    /// [cancel_batch](PushStream::cancel_batch).
+    /// [`finish_batch`](PushStream::finish_batch) or
+    /// [`cancel_batch`](PushStream::cancel_batch).
+    ///
+    /// # Type Parameters
+    ///
+    /// - `I`: Type of [`Iterator`]s of
+    ///   [`PartyID`](PushStreamPartyID::PartyID)s.
+    ///
+    /// # Parameters
+    ///
+    /// - `ctx`: The context.
+    ///
+    /// - `parties`: [`Iterator`] of
+    ///   [`PartyID`](PushStreamPartyID::PartyID)s for which to create
+    ///   the batch.
+    ///
+    /// # Return Value
+    ///
+    /// Returns a tuple consisting of the following:
+    ///
+    /// 1. A nested [`Result`]/[`RetryIndefResult`] providing the
+    ///    batch ID of the new batch.
+    ///
+    /// 1. The [`PullStream`]s that were created, if any.
     fn start_batch<'a, I>(
         &mut self,
         ctx: &mut Ctx,
@@ -765,11 +1119,28 @@ pub trait PushStreamShared<Ctx>:
         Self::PartyID: 'a;
 
     /// Retry a previous call to
-    /// [start_batch](PushStreamShared::start_batch).
+    /// [`start_batch`](PushStreamShared::start_batch).
     ///
-    /// This allows a call to `start_batch` that had returned a
-    /// [Retry](RetryResult::Retry) to be retried in an
+    /// This allows a call to
+    /// [`start_batch`](PushStreamShared::start_batch) that had
+    /// returned a [`Retry`](RetryResult::Retry) to be retried in an
     /// implementation-agnostic manner.
+    ///
+    /// # Parameters
+    ///
+    /// - `ctx`: The context.
+    ///
+    /// - `retry`: Retry information from the previous call to
+    ///   [`start_batch`](PushStreamShared::start_batch).
+    ///
+    /// # Return Value
+    ///
+    /// Returns a tuple consisting of the following:
+    ///
+    /// 1. A nested [`Result`]/[`RetryIndefResult`] providing the
+    ///    batch ID of the new batch.
+    ///
+    /// 1. The [`PullStream`]s that were created, if any.
     fn retry_start_batch(
         &mut self,
         ctx: &mut Ctx,
@@ -787,11 +1158,28 @@ pub trait PushStreamShared<Ctx>:
     );
 
     /// Retry a previously-failed call to
-    /// [start_batch](PushStreamShared::start_batch).
+    /// [`start_batch`](PushStreamShared::start_batch).
     ///
-    /// This allows a call to `start_batch` that had returned a
-    /// recoverable error to be retried in an implementation-agnostic
-    /// manner.
+    /// This allows a call to
+    /// [`start_batch`](PushStreamShared::start_batch) that had
+    /// returned a recoverable error to be retried in an
+    /// implementation-agnostic manner.
+    ///
+    /// # Parameters
+    ///
+    /// - `ctx`: The context.
+    ///
+    /// - `err`: Completable error from the previous call to
+    ///   [`start_batch`](PushStreamShared::start_batch).
+    ///
+    /// # Return Value
+    ///
+    /// Returns a tuple consisting of the following:
+    ///
+    /// 1. A nested [`Result`]/[`RetryIndefResult`] providing the
+    ///    batch ID of the new batch.
+    ///
+    /// 1. The [`PullStream`]s that were created, if any.
     fn complete_start_batch(
         &mut self,
         ctx: &mut Ctx,
@@ -809,13 +1197,24 @@ pub trait PushStreamShared<Ctx>:
     );
 
     /// Abort a previously-failed call to
-    /// [start_batch](PushStreamShared::start_batch).
+    /// [`start_batch`](PushStreamShared::start_batch).
     ///
     /// This will release any resources that were allocated in the
-    /// call to [start_batch](PushStreamShared::start_batch).
+    /// call to [`start_batch`](PushStreamShared::start_batch).
     ///
     /// In order to avoid an endless cycle, this represents a
     /// "best-effort", and will not return an error.
+    ///
+    /// # Parameters
+    ///
+    /// - `ctx`: The context.
+    ///
+    /// - `flags`: The [`StreamFlags`](PushStream::StreamFlags) used
+    ///   to prevent a batch from being aborted multiple times on the
+    ///   same stream..
+    ///
+    /// - `err`: Completable error from the previous call to
+    ///   [`start_batch`](PushStreamShared::start_batch).
     fn abort_start_batch(
         &mut self,
         ctx: &mut Ctx,
@@ -824,11 +1223,23 @@ pub trait PushStreamShared<Ctx>:
     ) -> RetryResult<(), Self::AbortBatchRetry>;
 
     /// Retry a previous call to
-    /// [abort_start_batch](PushStreamShared::abort_start_batch).
+    /// [`abort_start_batch`](PushStreamShared::abort_start_batch).
     ///
-    /// This allows a call to `abort_start_batch` that had returned a
-    /// [Retry](RetryResult::Retry) to be retried in an
-    /// implementation-agnostic manner.
+    /// This allows a call to
+    /// [`abort_start_batch`](PushStreamShared::abort_start_batch)
+    /// that had returned a [`Retry`](RetryResult::Retry) to be
+    /// retried in an implementation-agnostic manner.
+    ///
+    /// # Parameters
+    ///
+    /// - `ctx`: The context.
+    ///
+    /// - `flags`: The [`StreamFlags`](PushStream::StreamFlags) used
+    ///   to prevent a batch from being aborted multiple times on the
+    ///   same stream..
+    ///
+    /// - `retry`: Retry information from the previous call to
+    ///   [`abort_start_batch`](PushStreamShared::abort_start_batch).
     fn retry_abort_start_batch(
         &mut self,
         ctx: &mut Ctx,
@@ -837,40 +1248,53 @@ pub trait PushStreamShared<Ctx>:
     ) -> RetryResult<(), Self::AbortBatchRetry>;
 }
 
+/// Trait for creating batches on single-counterparty streams.
+///
+/// This trait provides the functionality for selecting substreams and
+/// creating a batch.  The preferred method for this for most
+/// applications is to use
+/// [`start_batch`](PushStreamPrivate::start_batch), which performs
+/// both in a single call.  This can also be done separately via the
+/// [`select`](PushStreamPrivate::select) and
+/// [`create_batch`](PushStreamPrivate::create_batch) functions.
+///
+/// # Type Parameters
+///
+/// - `Ctx`: Type of contexts.
 pub trait PushStreamPrivate<Ctx>: PushStream<Ctx> + PullStreamsOutput {
     /// Type of errors that can occur when selecting streams for a new
     /// batch.
     type SelectError: RecoverableError + Debug;
-    /// Type of information given by a [RetryResult] for selecting
+    /// Type of information given by a [`RetryResult`] for selecting
     /// streams for a new batch.
     type SelectRetry: RetryWhen + Clone + Debug;
     /// Type of errors that can occur when creating a new batch.
     type CreateBatchError: RecoverableError + Debug;
-    /// Type of information given by a [RetryResult] for creating a new batch.
+    /// Type of information given by a [`RetryResult`] for creating a new batch.
     type CreateBatchRetry: RetryWhen + Clone + Debug;
     /// Type of errors that can occur when starting a new batch.
     type StartBatchError: RecoverableError + Debug;
-    /// Type of information given by a [RetryResult] for starting a new batch.
+    /// Type of information given by a [`RetryResult`] for starting a new batch.
     type StartBatchRetry: RetryWhen + Debug;
-    /// Type of information given by a [RetryResult] for aborting a
+    /// Type of information given by a [`RetryResult`] for aborting a
     /// batch creation.
     type AbortBatchRetry: RetryWhen + Clone + Debug;
     /// Type of selection cache used in
-    /// [select](PushStreamPrivate::select).
+    /// [`select`](PushStreamPrivate::select).
     type Selections: Clone + Default;
     /// Type of batch cache used in
-    /// [start_batch](PushStreamPrivate::create_batch).
+    /// [`start_batch`](PushStreamPrivate::create_batch).
     type StartBatchStreamBatches: Clone + Default;
 
     /// Create an empty
-    /// [Selections](PushStreamPrivate::Selections).
+    /// [`Selections`](PushStreamPrivate::Selections).
     #[inline]
     fn empty_selections(&self) -> Self::Selections {
         Self::Selections::default()
     }
 
     /// Create an empty
-    /// [Selections](PushStreamPrivate::Selections).
+    /// [`Selections`](PushStreamPrivate::Selections) with a size hint.
     fn empty_selections_with_capacity(
         #[allow(unused_variables)] size: usize
     ) -> Self::Selections {
@@ -878,14 +1302,14 @@ pub trait PushStreamPrivate<Ctx>: PushStream<Ctx> + PullStreamsOutput {
     }
 
     /// Create an empty
-    /// [StartBatchStreamBatches](PushStreamPrivate::StartBatchStreamBatches).
+    /// [`StartBatchStreamBatches`](PushStreamPrivate::StartBatchStreamBatches).
     #[inline]
     fn empty_batches(&self) -> Self::StartBatchStreamBatches {
         Self::StartBatchStreamBatches::default()
     }
 
     /// Create an empty
-    /// [StartBatchStreamBatches](PushStreamPrivate::StartBatchStreamBatches).
+    /// [`StartBatchStreamBatches`](PushStreamPrivate::StartBatchStreamBatches).
     fn empty_batches_with_capacity(
         #[allow(unused_variables)] size: usize
     ) -> Self::StartBatchStreamBatches {
@@ -896,6 +1320,22 @@ pub trait PushStreamPrivate<Ctx>: PushStream<Ctx> + PullStreamsOutput {
     ///
     /// This will do any stream selection, and will record decisions
     /// in `selections`.
+    ///
+    /// # Parameters
+    ///
+    /// - `ctx`: The context.
+    ///
+    /// - `selections`:
+    ///   [`Selections`](PushStreamPrivate::Selections) into which to
+    ///   save selections.
+    ///
+    /// # Return Value
+    ///
+    /// Returns a tuple consisting of the following:
+    ///
+    /// 1. A nested [`Result`]/[`RetryIndefResult`] providing no information.
+    ///
+    /// 1. The [`PullStream`]s that were created, if any.
     fn select(
         &mut self,
         ctx: &mut Ctx,
@@ -905,12 +1345,30 @@ pub trait PushStreamPrivate<Ctx>: PushStream<Ctx> + PullStreamsOutput {
         Option<Self::PullStreams>
     );
 
-    /// Retry a previous call to
-    /// [start_batch](PushStreamPrivate::start_batch).
+    /// Retry a previous call to [`select`](PushStreamPrivate::select).
     ///
-    /// This allows a call to `start_batch` that had returned a
-    /// [Retry](RetryResult::Retry) to be retried in an
-    /// implementation-agnostic manner.
+    /// This allows a call to [`select`](PushStreamPrivate::select)
+    /// that had returned a [`Retry`](RetryResult::Retry) to be
+    /// retried in an implementation-agnostic manner.
+    ///
+    /// # Parameters
+    ///
+    /// - `ctx`: The context.
+    ///
+    /// - `selections`:
+    ///   [`Selections`](PushStreamPrivate::Selections) into which to
+    ///   save selections.
+    ///
+    /// - `retry`: Retry information from the previous call to
+    ///   [`select`](PushStreamPrivate::select).
+    ///
+    /// # Return Value
+    ///
+    /// Returns a tuple consisting of the following:
+    ///
+    /// 1. A nested [`Result`]/[`RetryIndefResult`] providing no information.
+    ///
+    /// 1. The [`PullStream`]s that were created, if any.
     fn retry_select(
         &mut self,
         ctx: &mut Ctx,
@@ -922,10 +1380,29 @@ pub trait PushStreamPrivate<Ctx>: PushStream<Ctx> + PullStreamsOutput {
     );
 
     /// Retry a previously-failed call to
-    /// [select](PushStreamPrivate::select).
+    /// [`select`](PushStreamPrivate::select).
     ///
     /// This allows a call to `select` that had returned a recoverable
     /// error to be retried in an implementation-agnostic manner.
+    ///
+    /// # Parameters
+    ///
+    /// - `ctx`: The context.
+    ///
+    /// - `selections`:
+    ///   [`Selections`](PushStreamPrivate::Selections) into which to
+    ///   save selections.
+    ///
+    /// - `err`: Completable error from the previous call to
+    ///   [`select`](PushStreamPrivate::select).
+    ///
+    /// # Return Value
+    ///
+    /// Returns a tuple consisting of the following:
+    ///
+    /// 1. A nested [`Result`]/[`RetryIndefResult`] providing no information.
+    ///
+    /// 1. The [`PullStream`]s that were created, if any.
     fn complete_select(
         &mut self,
         ctx: &mut Ctx,
@@ -939,9 +1416,22 @@ pub trait PushStreamPrivate<Ctx>: PushStream<Ctx> + PullStreamsOutput {
     /// Create a new batch.
     ///
     /// This creates a new batch, referenced by a
-    /// [BatchID](PushStream::BatchID).  This is not meant to be used
-    /// directly; [start_batch](PushStreamPrivate::start_batch) should
-    /// be used instead.
+    /// [`BatchID`](PushStream::BatchID).  This is not meant to be
+    /// used directly in most cases;
+    /// [`start_batch`](PushStreamPrivate::start_batch) should be used
+    /// instead.
+    ///
+    /// # Parameters
+    ///
+    /// - `ctx`: The context.
+    ///
+    /// - `batches`:
+    ///   [`StartBatchStreamBatches`](PushStreamPrivate::StartBatchStreamBatches)
+    ///   into which to record batch IDs.
+    ///
+    /// - `selections`: [`Selections`](PushStreamPrivate::Selections)
+    ///   populated by a previous call to
+    ///   [`select`](PushStreamPrivate::select).
     fn create_batch(
         &mut self,
         ctx: &mut Ctx,
@@ -953,11 +1443,27 @@ pub trait PushStreamPrivate<Ctx>: PushStream<Ctx> + PullStreamsOutput {
     >;
 
     /// Retry a previous call to
-    /// [create_batch](PushStreamPrivate::create_batch).
+    /// [`create_batch`](PushStreamPrivate::create_batch).
     ///
-    /// This allows a call to `create_batch` that had returned a
-    /// [Retry](RetryResult::Retry) to be retried in an
+    /// This allows a call to
+    /// [`create_batch`](PushStreamPrivate::create_batch) that had
+    /// returned a [`Retry`](RetryResult::Retry) to be retried in an
     /// implementation-agnostic manner.
+    ///
+    /// # Parameters
+    ///
+    /// - `ctx`: The context.
+    ///
+    /// - `batches`:
+    ///   [`StartBatchStreamBatches`](PushStreamPrivate::StartBatchStreamBatches)
+    ///   into which to record batch IDs.
+    ///
+    /// - `selections`: [`Selections`](PushStreamPrivate::Selections)
+    ///   populated by a previous call to
+    ///   [`select`](PushStreamPrivate::select).
+    ///
+    /// - `retry`: Retry information from the previous call to
+    ///   [`create_batch`](PushStreamPrivate::create_batch).
     fn retry_create_batch(
         &mut self,
         ctx: &mut Ctx,
@@ -970,11 +1476,27 @@ pub trait PushStreamPrivate<Ctx>: PushStream<Ctx> + PullStreamsOutput {
     >;
 
     /// Retry a previously-failed call to
-    /// [create_batch](PushStreamPrivate::create_batch).
+    /// [`create_batch`](PushStreamPrivate::create_batch).
     ///
-    /// This allows a call to `create_batch` that had returned a
-    /// recoverable error to be retried in an implementation-agnostic
-    /// manner.
+    /// This allows a call to
+    /// [`create_batch`](PushStreamPrivate::create_batch) that had
+    /// returned a recoverable error to be retried in an
+    /// implementation-agnostic manner.
+    ///
+    /// # Parameters
+    ///
+    /// - `ctx`: The context.
+    ///
+    /// - `batches`:
+    ///   [`StartBatchStreamBatches`](PushStreamPrivate::StartBatchStreamBatches)
+    ///   into which to record batch IDs.
+    ///
+    /// - `selections`: [`Selections`](PushStreamPrivate::Selections)
+    ///   populated by a previous call to
+    ///   [`create_batch`](PushStreamPrivate::create_batch).
+    ///
+    /// - `err`: Completable error from the previous call to
+    ///   [`create_batch`](PushStreamPrivate::create_batch).
     fn complete_create_batch(
         &mut self,
         ctx: &mut Ctx,
@@ -989,13 +1511,26 @@ pub trait PushStreamPrivate<Ctx>: PushStream<Ctx> + PullStreamsOutput {
     /// Start a new batch.
     ///
     /// This creates a new batch, referenced by a
-    /// [BatchID](PushStream::BatchID), to which messages can be added
-    /// using functionality in [PushStreamAdd].
+    /// [`BatchID`](PushStream::BatchID), to which messages can be added
+    /// using functionality in [`PushStreamAdd`].
     ///
     /// Depending on the implementation, this may allocate resources
     /// on the underlying stream that will need to be freed using
-    /// [finish_batch](PushStream::finish_batch) or
-    /// [cancel_batch](PushStream::cancel_batch).
+    /// [`finish_batch`](PushStream::finish_batch) or
+    /// [`cancel_batch`](PushStream::cancel_batch).
+    ///
+    /// # Parameters
+    ///
+    /// - `ctx`: The context.
+    ///
+    /// # Return Value
+    ///
+    /// Returns a tuple consisting of the following:
+    ///
+    /// 1. A nested [`Result`]/[`RetryIndefResult`] providing the
+    ///    batch ID of the new batch.
+    ///
+    /// 1. The [`PullStream`]s that were created, if any.
     fn start_batch(
         &mut self,
         ctx: &mut Ctx
@@ -1008,11 +1543,28 @@ pub trait PushStreamPrivate<Ctx>: PushStream<Ctx> + PullStreamsOutput {
     );
 
     /// Retry a previous call to
-    /// [start_batch](PushStreamPrivate::start_batch).
+    /// [`start_batch`](PushStreamShared::start_batch).
     ///
-    /// This allows a call to `start_batch` that had returned a
-    /// [Retry](RetryResult::Retry) to be retried in an
+    /// This allows a call to
+    /// [`start_batch`](PushStreamPrivate::start_batch) that had
+    /// returned a [`Retry`](RetryResult::Retry) to be retried in an
     /// implementation-agnostic manner.
+    ///
+    /// # Parameters
+    ///
+    /// - `ctx`: The context.
+    ///
+    /// - `retry`: Retry information from the previous call to
+    ///   [`start_batch`](PushStreamPrivate::start_batch).
+    ///
+    /// # Return Value
+    ///
+    /// Returns a tuple consisting of the following:
+    ///
+    /// 1. A nested [`Result`]/[`RetryIndefResult`] providing the
+    ///    batch ID of the new batch.
+    ///
+    /// 1. The [`PullStream`]s that were created, if any.
     fn retry_start_batch(
         &mut self,
         ctx: &mut Ctx,
@@ -1026,11 +1578,28 @@ pub trait PushStreamPrivate<Ctx>: PushStream<Ctx> + PullStreamsOutput {
     );
 
     /// Retry a previously-failed call to
-    /// [start_batch](PushStreamPrivate::start_batch).
+    /// [`start_batch`](PushStreamPrivate::start_batch).
     ///
-    /// This allows a call to `start_batch` that had returned a
-    /// recoverable error to be retried in an implementation-agnostic
-    /// manner.
+    /// This allows a call to
+    /// [`start_batch`](PushStreamPrivate::start_batch) that had
+    /// returned a recoverable error to be retried in an
+    /// implementation-agnostic manner.
+    ///
+    /// # Parameters
+    ///
+    /// - `ctx`: The context.
+    ///
+    /// - `err`: Completable error from the previous call to
+    ///   [`start_batch`](PushStreamPrivate::start_batch).
+    ///
+    /// # Return Value
+    ///
+    /// Returns a tuple consisting of the following:
+    ///
+    /// 1. A nested [`Result`]/[`RetryIndefResult`] providing the
+    ///    batch ID of the new batch.
+    ///
+    /// 1. The [`PullStream`]s that were created, if any.
     fn complete_start_batch(
         &mut self,
         ctx: &mut Ctx,
@@ -1044,13 +1613,24 @@ pub trait PushStreamPrivate<Ctx>: PushStream<Ctx> + PullStreamsOutput {
     );
 
     /// Abort a previously-failed call to
-    /// [start_batch](PushStreamPrivate::start_batch).
+    /// [`start_batch`](PushStreamPrivate::start_batch).
     ///
     /// This will release any resources that were allocated in the
-    /// call to [start_batch](PushStreamPrivate::start_batch).
+    /// call to [`start_batch`](PushStreamPrivate::start_batch).
     ///
     /// In order to avoid an endless cycle, this represents a
     /// "best-effort", and will not return an error.
+    ///
+    /// # Parameters
+    ///
+    /// - `ctx`: The context.
+    ///
+    /// - `flags`: The [`StreamFlags`](PushStream::StreamFlags) used
+    ///   to prevent a batch from being aborted multiple times on the
+    ///   same stream..
+    ///
+    /// - `err`: Completable error from the previous call to
+    ///   [`start_batch`](PushStreamPrivate::start_batch).
     fn abort_start_batch(
         &mut self,
         ctx: &mut Ctx,
@@ -1059,11 +1639,23 @@ pub trait PushStreamPrivate<Ctx>: PushStream<Ctx> + PullStreamsOutput {
     ) -> RetryResult<(), Self::AbortBatchRetry>;
 
     /// Retry a previous call to
-    /// [abort_start_batch](PushStreamPrivate::abort_start_batch).
+    /// [`abort_start_batch`](PushStreamPrivate::abort_start_batch).
     ///
-    /// This allows a call to `abort_start_batch` that had returned a
-    /// [Retry](RetryResult::Retry) to be retried in an
-    /// implementation-agnostic manner.
+    /// This allows a call to
+    /// [`abort_start_batch`](PushStreamPrivate::abort_start_batch)
+    /// that had returned a [`Retry`](RetryResult::Retry) to be
+    /// retried in an implementation-agnostic manner.
+    ///
+    /// # Parameters
+    ///
+    /// - `ctx`: The context.
+    ///
+    /// - `flags`: The [`StreamFlags`](PushStream::StreamFlags) used
+    ///   to prevent a batch from being aborted multiple times on the
+    ///   same stream..
+    ///
+    /// - `retry`: Retry information from the previous call to
+    ///   [`abort_start_batch`](PushStreamPrivate::abort_start_batch).
     fn retry_abort_start_batch(
         &mut self,
         ctx: &mut Ctx,
@@ -1072,16 +1664,52 @@ pub trait PushStreamPrivate<Ctx>: PushStream<Ctx> + PullStreamsOutput {
     ) -> RetryResult<(), Self::AbortBatchRetry>;
 }
 
+/// Trait for selecting and sending fragments for
+/// [`LargeObjProto`](crate::large_obj::LargeObjProto).
+///
+/// This trait provides [`push_frags`](LargeObjStream::push_frags),
+/// which is used by
+/// [`LargeObjProto`](crate::large_obj::LargeObjProto) to send
+/// fragments.
+///
+/// # Type Parameters
+///
+/// - `Ctx`: Type of contexts.
 pub trait LargeObjStream<Ctx>: PullStreamsOutput {
     /// Type of errors that can occur when sending a fragment.
     type PushFragError: RecoverableError;
-    /// Type of information given by a [RetryResult] for sending a
+    /// Type of information given by a [`RetryResult`] for sending a
     /// single message.
     type PushFragRetry: RetryWhen + Clone + Debug;
     /// Type of outbound fragment structures.
     type Frags: Frags;
+    // XXX This needs to be merged with PushStreamPartyID.
+    /// Type of sets of counterparties.
     type Parties;
 
+    /// Select and push fragments.
+    ///
+    /// This will use `frags` to select fragments and send them.  For
+    /// streams with multiple substreams, different fragments may be
+    /// selected for each substream.
+    ///
+    /// # Parameters
+    ///
+    /// - `ctx`: The context.
+    ///
+    /// - `id`: The tranfer ID.
+    ///
+    /// - `frags`: The [`Frags`] instance to use for selecting fragments.
+    ///
+    /// # Return Value
+    ///
+    /// Returns a tuple consisting of the following:
+    ///
+    /// 1. A nested [`Result`]/[`RetryIndefResult`] providing a pair
+    ///    containing the next time to push fragments, and the set of
+    ///    parties for which fragments were pushed.
+    ///
+    /// 1. The [`PullStream`]s that were created, if any.
     fn push_frags(
         &mut self,
         ctx: &mut Ctx,
@@ -1099,6 +1727,34 @@ pub trait LargeObjStream<Ctx>: PullStreamsOutput {
         Option<Self::PullStreams>
     );
 
+    /// Retry a previous call to
+    /// [`push_frags`](LargeObjStream::push_frags).
+    ///
+    /// This allows a call to
+    /// [`push_frags`](LargeObjStream::push_frags) that had
+    /// returned a [`Retry`](RetryResult::Retry) to be retried in an
+    /// implementation-agnostic manner.
+    ///
+    /// # Parameters
+    ///
+    /// - `ctx`: The context.
+    ///
+    /// - `id`: The tranfer ID.
+    ///
+    /// - `frags`: The [`Frags`] instance to use for selecting fragments.
+    ///
+    /// - `retry`: Retry information from the previous call to
+    ///   [`push_frags`](LargeObjStream::push_frags).
+    ///
+    /// # Return Value
+    ///
+    /// Returns a tuple consisting of the following:
+    ///
+    /// 1. A nested [`Result`]/[`RetryIndefResult`] providing a pair
+    ///    containing the next time to push fragments, and the set of
+    ///    parties for which fragments were pushed.
+    ///
+    /// 1. The [`PullStream`]s that were created, if any.
     fn retry_push_frags(
         &mut self,
         ctx: &mut Ctx,
@@ -1117,6 +1773,34 @@ pub trait LargeObjStream<Ctx>: PullStreamsOutput {
         Option<Self::PullStreams>
     );
 
+    /// Retry a previously-failed call to
+    /// [`push_frags`](LargeObjStream::push_frags).
+    ///
+    /// This allows a call to
+    /// [`push_frags`](LargeObjStream::push_frags) that had
+    /// returned a recoverable error to be retried in an
+    /// implementation-agnostic manner.
+    ///
+    /// # Parameters
+    ///
+    /// - `ctx`: The context.
+    ///
+    /// - `id`: The tranfer ID.
+    ///
+    /// - `frags`: The [`Frags`] instance to use for selecting fragments.
+    ///
+    /// - `err`: Completable error from the previous call to
+    ///   [`push_frags`](LargeObjStream::push_frags).
+    ///
+    /// # Return Value
+    ///
+    /// Returns a tuple consisting of the following:
+    ///
+    /// 1. A nested [`Result`]/[`RetryIndefResult`] providing a pair
+    ///    containing the next time to push fragments, and the set of
+    ///    parties for which fragments were pushed.
+    ///
+    /// 1. The [`PullStream`]s that were created, if any.
     fn complete_push_frags(
         &mut self,
         ctx: &mut Ctx,
@@ -1136,15 +1820,52 @@ pub trait LargeObjStream<Ctx>: PullStreamsOutput {
     );
 }
 
+/// Trait for selecting and sending fragments for
+/// [`LargeObjProto`](crate::large_obj::LargeObjProto).
+///
+/// This trait provides [`push_offer`](LargeObjOfferStream::push_offer),
+/// which is used by
+/// [`LargeObjProto`](crate::large_obj::LargeObjProto) to send
+/// fragments for an offer.
+///
+/// # Type Parameters
+///
+/// - `H`: Type of
+///   [`HashAlgo`](constellation_common::hashid::HashAlgo) for hashes.
+///
+/// - `Ctx`: Type of contexts.
 pub trait LargeObjOfferStream<H, Ctx>: LargeObjStream<Ctx>
 where
     H: HashID {
     /// Type of errors that can occur when sending an offer.
     type PushOfferError: RecoverableError + Debug;
-    /// Type of information given by a [RetryResult] for sending an
+    /// Type of information given by a [`RetryResult`] for sending an
     /// offer.
     type PushOfferRetry: RetryWhen + Clone + Debug;
 
+    /// Select and push fragments.
+    ///
+    /// This will use `frags` to select fragments and send them.  For
+    /// streams with multiple substreams, different fragments may be
+    /// selected for each substream.
+    ///
+    /// # Parameters
+    ///
+    /// - `ctx`: The context.
+    ///
+    /// - `hash`: The message hash.
+    ///
+    /// - `frags`: The [`Frags`] instance to use for selecting fragments.
+    ///
+    /// # Return Value
+    ///
+    /// Returns a tuple consisting of the following:
+    ///
+    /// 1. A nested [`Result`]/[`RetryIndefResult`] providing a pair
+    ///    containing the next time to push fragments, and the set of
+    ///    parties for which fragments were pushed.
+    ///
+    /// 1. The [`PullStream`]s that were created, if any.
     fn push_offer(
         &mut self,
         ctx: &mut Ctx,
@@ -1162,6 +1883,34 @@ where
         Option<Self::PullStreams>
     );
 
+    /// Retry a previous call to
+    /// [`push_offer`](LargeObjOfferStream::push_offer).
+    ///
+    /// This allows a call to
+    /// [`push_offer`](LargeObjOfferStream::push_offer) that had
+    /// returned a [`Retry`](RetryResult::Retry) to be retried in an
+    /// implementation-agnostic manner.
+    ///
+    /// # Parameters
+    ///
+    /// - `ctx`: The context.
+    ///
+    /// - `hash`: The message hash.
+    ///
+    /// - `frags`: The [`Frags`] instance to use for selecting fragments.
+    ///
+    /// - `retry`: Retry information from the previous call to
+    ///   [`push_offer`](LargeObjOfferStream::push_offer).
+    ///
+    /// # Return Value
+    ///
+    /// Returns a tuple consisting of the following:
+    ///
+    /// 1. A nested [`Result`]/[`RetryIndefResult`] providing a pair
+    ///    containing the next time to push fragments, and the set of
+    ///    parties for which fragments were pushed.
+    ///
+    /// 1. The [`PullStream`]s that were created, if any.
     fn retry_push_offer(
         &mut self,
         ctx: &mut Ctx,
@@ -1180,6 +1929,34 @@ where
         Option<Self::PullStreams>
     );
 
+    /// Retry a previously-failed call to
+    /// [`push_offer`](LargeObjOfferStream::push_offer).
+    ///
+    /// This allows a call to
+    /// [`push_offer`](LargeObjOfferStream::push_offer) that had
+    /// returned a recoverable error to be retried in an
+    /// implementation-agnostic manner.
+    ///
+    /// # Parameters
+    ///
+    /// - `ctx`: The context.
+    ///
+    /// - `hash`: The message hash.
+    ///
+    /// - `frags`: The [`Frags`] instance to use for selecting fragments.
+    ///
+    /// - `err`: Completable error from the previous call to
+    ///   [`push_offer`](LargeObjOfferStream::push_offer).
+    ///
+    /// # Return Value
+    ///
+    /// Returns a tuple consisting of the following:
+    ///
+    /// 1. A nested [`Result`]/[`RetryIndefResult`] providing a pair
+    ///    containing the next time to push fragments, and the set of
+    ///    parties for which fragments were pushed.
+    ///
+    /// 1. The [`PullStream`]s that were created, if any.
     fn complete_push_offer(
         &mut self,
         ctx: &mut Ctx,
@@ -1202,22 +1979,28 @@ where
 /// Helper trait for sending single messages on shared streams.
 ///
 /// This trait implements functionality for sending a single message
-/// on a shared [PushStream] instance, where multiple recipient
+/// on a shared [`PushStream`] instance, where multiple recipient
 /// parties may be specified.  In many cases, this will be a "derived
 /// form", using the batching functionality to send a batch of size
 /// one.  In some cases; however, it may be a more efficient
 /// implementation.
+///
+/// # Type Parameters
+///
+/// - `T`: Type of messages.
+///
+/// - `Ctx`: Type of contexts.
 pub trait PushStreamSharedSingle<T, Ctx>:
     PushStreamAdd<T, Ctx> + PushStreamShared<Ctx> {
     /// Type of errors that can occur when sending a single message.
     type PushError: RecoverableError + Debug;
-    /// Type of information given by a [RetryResult] for sending a
+    /// Type of information given by a [`RetryResult`] for sending a
     /// single message.
     type PushRetry: RetryWhen + Debug;
     /// Type of errors that can occur when canceling a failed single
     /// message.
     type CancelPushError: RecoverableError + Debug;
-    /// Type of information given by a [RetryResult] for canceling a
+    /// Type of information given by a [`RetryResult`] for canceling a
     /// single message.
     type CancelPushRetry: RetryWhen + Debug;
 
@@ -1227,6 +2010,21 @@ pub trait PushStreamSharedSingle<T, Ctx>:
     /// single-element batch, and may often be implemented that way.
     /// The batch ID returned is for downstream tracking purposes, and
     /// can be used as the equivalent of a message ID.
+    ///
+    /// # Type Parameters
+    ///
+    /// - `I`: Type of [`Iterator`]s of
+    ///   [`PartyID`](PushStreamPartyID::PartyID)s.
+    ///
+    /// # Parameters
+    ///
+    /// - `ctx`: The context.
+    ///
+    /// - `parties`: [`Iterator`] of
+    ///   [`PartyID`](PushStreamPartyID::PartyID)s for which to create
+    ///   the batch.
+    ///
+    /// - `msg`: Message to send.
     fn push<'a, I>(
         &mut self,
         ctx: &mut Ctx,
@@ -1247,11 +2045,20 @@ pub trait PushStreamSharedSingle<T, Ctx>:
         I: Iterator<Item = &'a Self::PartyID>,
         Self::PartyID: 'a;
 
-    /// Retry a previous call to [push](PushStreamSharedSingle::push).
+    /// Retry a previous call to [`push`](PushStreamSharedSingle::push).
     ///
-    /// This allows a call to `push` that had returned a
-    /// [Retry](RetryResult::Retry) to be retried in an
-    /// implementation-agnostic manner.
+    /// This allows a call to [`push`](PushStreamSharedSingle::push)
+    /// that had returned a [`Retry`](RetryResult::Retry) to be
+    /// retried in an implementation-agnostic manner.
+    ///
+    /// # Parameters
+    ///
+    /// - `ctx`: The context.
+    ///
+    /// - `msg`: Message to send.
+    ///
+    /// - `retry`: Retry information from the previous call to
+    ///   [`push`](PushStreamSharedSingle::push).
     fn retry_push(
         &mut self,
         ctx: &mut Ctx,
@@ -1270,10 +2077,20 @@ pub trait PushStreamSharedSingle<T, Ctx>:
     );
 
     /// Retry a previously-failed call to
-    /// [push](PushStreamSharedSingle::push).
+    /// [`push`](PushStreamSharedSingle::push).
     ///
-    /// This allows a call to `push` that had returned a recoverable
-    /// error to be retried in an implementation-agnostic manner.
+    /// This allows a call to [`push`](PushStreamSharedSingle::push)
+    /// that had returned a recoverable error to be retried in an
+    /// implementation-agnostic manner.
+    ///
+    /// # Parameters
+    ///
+    /// - `ctx`: The context.
+    ///
+    /// - `msg`: Message to send.
+    ///
+    /// - `err`: Completable error from the previous call to
+    ///   [`push`](PushStreamSharedSingle::push).
     fn complete_push(
         &mut self,
         ctx: &mut Ctx,
@@ -1291,18 +2108,59 @@ pub trait PushStreamSharedSingle<T, Ctx>:
         Option<Self::PullStreams>
     );
 
+    /// Cancel a previously-failed call to
+    /// [`push`](PushStreamSharedSingle::push).
+    ///
+    /// This allows a call to [`push`](PushStreamSharedSingle::push)
+    /// that had returned a permanent error to be cancelled in an
+    /// implementation-agnostic manner.
+    ///
+    /// # Parameters
+    ///
+    /// - `ctx`: The context.
+    ///
+    /// - `err`: Permanent error from the previous call to
+    ///   [`push`](PushStreamSharedSingle::push).
     fn cancel_push(
         &mut self,
         ctx: &mut Ctx,
         err: <Self::PushError as RecoverableError>::Permanent
     ) -> Result<RetryResult<(), Self::CancelPushRetry>, Self::CancelPushError>;
 
+    /// Retry a previous call to
+    /// [`cancel_push`](PushStreamSharedSingle::cancel_push).
+    ///
+    /// This allows a call to
+    /// [`cancel_push`](PushStreamSharedSingle::cancel_push) that had
+    /// returned a [`Retry`](RetryResult::Retry) to be retried in an
+    /// implementation-agnostic manner.
+    ///
+    /// # Parameters
+    ///
+    /// - `ctx`: The context.
+    ///
+    /// - `retry`: Retry information from the previous call to
+    ///   [`cancel_push`](PushStreamSharedSingle::cancel_push).
     fn retry_cancel_push(
         &mut self,
         ctx: &mut Ctx,
         retry: Self::CancelPushRetry
     ) -> Result<RetryResult<(), Self::CancelPushRetry>, Self::CancelPushError>;
 
+    /// Retry a previously-failed call to
+    /// [`cancel_push`](PushStreamSharedSingle::cancel_push).
+    ///
+    /// This allows a call to
+    /// [`cancel_push`](PushStreamSharedSingle::cancel_push) that had
+    /// returned a recoverable error to be retried in an
+    /// implementation-agnostic manner.
+    ///
+    /// # Parameters
+    ///
+    /// - `ctx`: The context.
+    ///
+    /// - `err`: Completable error from the previous call to
+    ///   [`cancel_push`](PushStreamSharedSingle::cancel_push).
     fn complete_cancel_push(
         &mut self,
         ctx: &mut Ctx,
