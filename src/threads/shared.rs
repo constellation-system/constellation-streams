@@ -16,6 +16,22 @@
 // License along with this program.  If not, see
 // <https://www.gnu.org/licenses/>.
 
+//! [`PushMode`] implementations for multi-counterparty streams.
+//!
+//! This module provides two [`PushMode`] implementations for streams
+//! with multiple counterparties.  This is most often used with
+//! [`StreamMulticaster`](crate::multicast::StreamMulticaster).
+//!
+//! # [`PushMode`] Implementations
+//!
+//! The two [`PushMode`] implementations are:
+//!
+//! - [`SharedDatagramPushMode`]: A [`PushStreamShared`]-based
+//!   implementation that sends single datagrams.
+//!
+//! - [`SharedLargeObjPushMode`]: A [`PushStreamShared`]-based
+//!   implementation that uses [`LargeObjProto`].
+
 use std::collections::HashSet;
 use std::convert::Infallible;
 use std::fmt::Debug;
@@ -115,6 +131,17 @@ struct IndefEntry<Msg, PartyID> {
     msgs: Vec<Msg>
 }
 
+/// [`PushMode`] implementation for a multi-counterparty stream that sends
+/// single-datagram messages.
+///
+/// # Type Parameters
+///
+/// - `Msg`: Type of messages.
+///
+/// - `Stream`: Type of [`PushStream`](crate::stream::PushStream)s
+///   used to send messages.
+///
+/// - `Ctx`: Type of contexts.
 pub struct SharedDatagramPushMode<Msg, Stream, Ctx>
 where
     Stream: PushStreamReportBatchError<
@@ -156,6 +183,14 @@ where
     retries_hint: Option<usize>
 }
 
+/// [`PushMode`] implementation for a multi-counterparty stream that sends
+/// arbitrary-size messages with [`LargeObjProto`].
+///
+/// # Type Parameters
+///
+/// - `Types`: Type catalogue implementing [`SharedLargeObjPushModeTypes`].
+///
+/// - `Ctx`: Type of contexts.
 pub struct SharedLargeObjPushMode<Types, Ctx>
 where
     Types: SharedLargeObjPushModeTypes<Ctx> {
@@ -199,6 +234,8 @@ where
     frags_retries_hint: Option<usize>
 }
 
+/// Type of errors that can occur sending messages in a
+/// [`SharedLargeObjPushMode`].
 #[derive(Debug)]
 pub enum SharedLargeObjPushModeSendError<Frags, Msgs> {
     Frags { err: Frags },

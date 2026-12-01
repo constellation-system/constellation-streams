@@ -16,6 +16,24 @@
 // License along with this program.  If not, see
 // <https://www.gnu.org/licenses/>.
 
+//! [`PushMode`] implementations for single-counterparty streams.
+//!
+//! This module provides two [`PushMode`] implementations for streams
+//! with only a single counterparty.  This is most often used with
+//! [`StreamSelector`](crate::select::StreamSelector) or
+//! [`DispatchSelector`](crate::select::dispatch::DispatchSelector) as the
+//! top-level stream combinator.
+//!
+//! # [`PushMode`] Implementations
+//!
+//! The two [`PushMode`] implementations are:
+//!
+//! - [`PrivateDatagramPushMode`]: A [`PushStreamPrivate`]-based
+//!   implementation that sends single datagrams.
+//!
+//! - [`PrivateLargeObjPushMode`]: A [`PushStreamPrivate`]-based
+//!   implementation that uses [`LargeObjProto`].
+
 use std::collections::HashSet;
 use std::convert::Infallible;
 use std::fmt::Debug;
@@ -112,6 +130,17 @@ struct IndefEntry<Msg> {
     msgs: Vec<Msg>
 }
 
+/// [`PushMode`] implementation for a single-counterparty stream that sends
+/// single-datagram messages.
+///
+/// # Type Parameters
+///
+/// - `Msg`: Type of messages.
+///
+/// - `Stream`: Type of [`PushStream`](crate::stream::PushStream)s
+///   used to send messages.
+///
+/// - `Ctx`: Type of contexts.
 pub struct PrivateDatagramPushMode<Msg, Stream, Ctx>
 where
     Stream: PushStreamReportBatchError<
@@ -149,6 +178,14 @@ where
     retries_hint: Option<usize>
 }
 
+/// [`PushMode`] implementation for a single-counterparty stream that sends
+/// arbitrary-size messages with [`LargeObjProto`].
+///
+/// # Type Parameters
+///
+/// - `Types`: Type catalogue implementing [`PrivateLargeObjPushModeTypes`].
+///
+/// - `Ctx`: Type of contexts.
 pub struct PrivateLargeObjPushMode<Types, Ctx>
 where
     Types: PrivateLargeObjPushModeTypes<Ctx> {
@@ -189,9 +226,14 @@ where
     frags_retries_hint: Option<usize>
 }
 
+/// Distinguished type for "principals" for private [`PushMode`]s.
+///
+/// This type contains no information.
 #[derive(Clone)]
 pub struct PrivatePrin;
 
+/// Type of errors that can occur sending messages in a
+/// [`PrivateLargeObjPushMode`].
 #[derive(Debug)]
 pub enum PrivateLargeObjPushModeSendError<Frags, Msgs> {
     Frags { err: Frags },

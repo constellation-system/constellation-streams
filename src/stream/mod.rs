@@ -2168,23 +2168,31 @@ pub trait PushStreamSharedSingle<T, Ctx>:
     ) -> Result<RetryResult<(), Self::CancelPushRetry>, Self::CancelPushError>;
 }
 
-/// Helper trait for sending single messages.
+/// Helper trait for sending single messages on single-party streams.
 ///
 /// This trait implements functionality for sending a single message
-/// on a [PushStream].  In many cases, this will be a "derived form",
-/// using the batching functionality to send a batch of size one.  In
-/// some cases; however, it may be a more efficient implementation.
+/// on a shared [`PushStream`] instance, where multiple recipient
+/// parties may be specified.  In many cases, this will be a "derived
+/// form", using the batching functionality to send a batch of size
+/// one.  In some cases; however, it may be a more efficient
+/// implementation.
+///
+/// # Type Parameters
+///
+/// - `T`: Type of messages.
+///
+/// - `Ctx`: Type of contexts.
 pub trait PushStreamPrivateSingle<T, Ctx>:
     PushStreamAdd<T, Ctx> + PushStreamPrivate<Ctx> {
     /// Type of errors that can occur when sending a single message.
     type PushError: RecoverableError + Debug;
-    /// Type of information given by a [RetryResult] for sending a
+    /// Type of information given by a [`RetryResult`] for sending a
     /// single message.
     type PushRetry: RetryWhen + Debug;
     /// Type of errors that can occur when canceling a failed single
     /// message.
     type CancelPushError: RecoverableError + Debug;
-    /// Type of information given by a [RetryResult] for canceling a
+    /// Type of information given by a [`RetryResult`] for canceling a
     /// single message.
     type CancelPushRetry: RetryWhen + Debug;
 
@@ -2194,6 +2202,12 @@ pub trait PushStreamPrivateSingle<T, Ctx>:
     /// single-element batch, and may often be implemented that way.
     /// The batch ID returned is for downstream tracking purposes, and
     /// can be used as the equivalent of a message ID.
+    ///
+    /// # Parameters
+    ///
+    /// - `ctx`: The context.
+    ///
+    /// - `msg`: Message to send.
     fn push(
         &mut self,
         ctx: &mut Ctx,
@@ -2206,11 +2220,20 @@ pub trait PushStreamPrivateSingle<T, Ctx>:
         Option<Self::PullStreams>
     );
 
-    /// Retry a previous call to [push](PushStreamSharedSingle::push).
+    /// Retry a previous call to [`push`](PushStreamPrivateSingle::push).
     ///
-    /// This allows a call to `push` that had returned a
-    /// [Retry](RetryResult::Retry) to be retried in an
-    /// implementation-agnostic manner.
+    /// This allows a call to [`push`](PushStreamPrivateSingle::push)
+    /// that had returned a [`Retry`](RetryResult::Retry) to be
+    /// retried in an implementation-agnostic manner.
+    ///
+    /// # Parameters
+    ///
+    /// - `ctx`: The context.
+    ///
+    /// - `msg`: Message to send.
+    ///
+    /// - `retry`: Retry information from the previous call to
+    ///   [`push`](PushStreamPrivateSingle::push).
     fn retry_push(
         &mut self,
         ctx: &mut Ctx,
@@ -2225,10 +2248,20 @@ pub trait PushStreamPrivateSingle<T, Ctx>:
     );
 
     /// Retry a previously-failed call to
-    /// [push](PushStreamSharedSingle::push).
+    /// [`push`](PushStreamPrivateSingle::push).
     ///
-    /// This allows a call to `push` that had returned a recoverable
-    /// error to be retried in an implementation-agnostic manner.
+    /// This allows a call to [`push`](PushStreamPrivateSingle::push)
+    /// that had returned a recoverable error to be retried in an
+    /// implementation-agnostic manner.
+    ///
+    /// # Parameters
+    ///
+    /// - `ctx`: The context.
+    ///
+    /// - `msg`: Message to send.
+    ///
+    /// - `err`: Completable error from the previous call to
+    ///   [`push`](PushStreamPrivateSingle::push).
     fn complete_push(
         &mut self,
         ctx: &mut Ctx,
@@ -2242,18 +2275,59 @@ pub trait PushStreamPrivateSingle<T, Ctx>:
         Option<Self::PullStreams>
     );
 
+    /// Cancel a previously-failed call to
+    /// [`push`](PushStreamPrivateSingle::push).
+    ///
+    /// This allows a call to [`push`](PushStreamPrivateSingle::push)
+    /// that had returned a permanent error to be cancelled in an
+    /// implementation-agnostic manner.
+    ///
+    /// # Parameters
+    ///
+    /// - `ctx`: The context.
+    ///
+    /// - `err`: Permanent error from the previous call to
+    ///   [`push`](PushStreamPrivateSingle::push).
     fn cancel_push(
         &mut self,
         ctx: &mut Ctx,
         err: <Self::PushError as RecoverableError>::Permanent
     ) -> Result<RetryResult<(), Self::CancelPushRetry>, Self::CancelPushError>;
 
+    /// Retry a previous call to
+    /// [`cancel_push`](PushStreamPrivateSingle::cancel_push).
+    ///
+    /// This allows a call to
+    /// [`cancel_push`](PushStreamPrivateSingle::cancel_push) that had
+    /// returned a [`Retry`](RetryResult::Retry) to be retried in an
+    /// implementation-agnostic manner.
+    ///
+    /// # Parameters
+    ///
+    /// - `ctx`: The context.
+    ///
+    /// - `retry`: Retry information from the previous call to
+    ///   [`cancel_push`](PushStreamSharedSingle::cancel_push).
     fn retry_cancel_push(
         &mut self,
         ctx: &mut Ctx,
         retry: Self::CancelPushRetry
     ) -> Result<RetryResult<(), Self::CancelPushRetry>, Self::CancelPushError>;
 
+    /// Retry a previously-failed call to
+    /// [`cancel_push`](PushStreamPrivateSingle::cancel_push).
+    ///
+    /// This allows a call to
+    /// [`cancel_push`](PushStreamPrivateSingle::cancel_push) that had
+    /// returned a recoverable error to be retried in an
+    /// implementation-agnostic manner.
+    ///
+    /// # Parameters
+    ///
+    /// - `ctx`: The context.
+    ///
+    /// - `err`: Completable error from the previous call to
+    ///   [`cancel_push`](PushStreamPrivateSingle::cancel_push).
     fn complete_cancel_push(
         &mut self,
         ctx: &mut Ctx,
@@ -2261,6 +2335,8 @@ pub trait PushStreamPrivateSingle<T, Ctx>:
     ) -> Result<RetryResult<(), Self::CancelPushRetry>, Self::CancelPushError>;
 }
 
+/// Common datatype used for implementing retry information on streams
+/// with substrems.
 pub struct StreamRetry<I, T>
 where
     T: RetryWhen {
@@ -2288,7 +2364,7 @@ pub struct StreamID<Addr, ChannelID, Param> {
     param: Param
 }
 
-/// Batch IDs used by [CompoundBatches].
+/// Batch IDs used by [`CompoundBatches`].
 #[derive(Copy, Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct CompoundBatchID(usize);
 
@@ -2296,7 +2372,7 @@ pub struct CompoundBatchID(usize);
 /// consisting of multiple individual batches on other streams.
 ///
 /// This type represents common functionality used in the
-/// implementation of [PushStream] and its sub-traits.  It is often
+/// implementation of [`PushStream`] and its sub-traits.  It is often
 /// the case that stream combinators will need to store information
 /// about a batch that consists of multiple sub-batches on child
 /// streams.  This type implements this functionality.
@@ -2306,40 +2382,41 @@ pub struct CompoundBatches<Batch> {
     config: BatchSlotsConfig
 }
 
-/// Wrapper around [PushStream] and sub-traits that adds
+/// Wrapper around [`PushStream`] and sub-traits that adds
 /// clonability.
 pub struct RefCellStream<Inner> {
     inner: Rc<RefCell<Inner>>
 }
 
-/// Errors that can occur from [RefCellStream]s.
+/// Errors that can occur from [`RefCellStream`]s.
 #[derive(Debug)]
 pub enum RefCellStreamError<Inner> {
     Inner { error: Inner },
     Borrow
 }
 
+/// Error that can occur trying to borrow a [`RefCellStream`]
 #[derive(Debug)]
 pub struct RefCellStreamBorrowError;
 
 /// Type used to combine results from
-/// [finish_batch](PushStream::finish_batch) and
-/// [cancel_batch](PushStream::cancel_batch).
+/// [`finish_batch`](PushStream::finish_batch) and
+/// [`cancel_batch`](PushStream::cancel_batch).
 #[derive(Clone, Debug)]
 pub enum StreamFinishCancel<Finish, Cancel> {
-    /// Result from [finish_batch](PushStream::finish_batch).
+    /// Result from [`finish_batch`](PushStream::finish_batch).
     Finish {
-        /// Result value from [finish_batch](PushStream::finish_batch).
+        /// Result value from [`finish_batch`](PushStream::finish_batch).
         finish: Finish
     },
-    /// Result from [cancel_batch](PushStream::cancel_batch).
+    /// Result from [`cancel_batch`](PushStream::cancel_batch).
     Cancel {
-        /// Result value from [cancel_batch](PushStream::cancel_batch).
+        /// Result value from [`cancel_batch`](PushStream::cancel_batch).
         cancel: Cancel
     }
 }
 
-/// A [StreamReporter] that simply ignores all reported streams.
+/// A [`StreamReporter`] that simply ignores all reported streams.
 ///
 /// This is intended primarily for testing.
 pub struct PassthruReporter<Addr, Prin, Stream> {
@@ -2348,6 +2425,9 @@ pub struct PassthruReporter<Addr, Prin, Stream> {
     addr: PhantomData<Addr>
 }
 
+/// [`PullStream`] [`Iterator`] that returns no streams.
+///
+/// This is a common utility implementation.
 #[derive(Debug, Eq, PartialEq)]
 pub struct NullPullStreams<T>(PhantomData<T>);
 
@@ -2551,7 +2631,15 @@ where
     ChannelID: Display,
     Param: Display
 {
-    /// Create a new `StreamID`
+    /// Create a new `StreamID`.
+    ///
+    /// # Parameters
+    ///
+    /// - `party_addr`: Counterpart address.
+    ///
+    /// - `channel`: The channel ID.
+    ///
+    /// - `param`: The channel parameter.
     #[inline]
     pub fn new(
         party_addr: Addr,
@@ -2583,7 +2671,17 @@ where
         &self.param
     }
 
-    /// Decompose into a counterparty address, channel ID, and parameter.
+    /// Decompose this `StreamID` into its components.
+    ///
+    /// # Return Value
+    ///
+    /// Returns a tuple consisting of the following:
+    ///
+    /// 1. The counterparty address.
+    ///
+    /// 1. The channel ID.
+    ///
+    /// 1. The channel param.
     #[inline]
     pub fn take(self) -> (Addr, ChannelID, Param) {
         (self.party_addr, self.channel, self.param)
