@@ -50,9 +50,8 @@
 //!   [`ChannelsListen::listen`](crate::channels::ChannelsListen::listen)
 //!   function.
 //!
-//! - They can be created as a byproduct of the
-//!   [`PushStreamPrivate::select`] or [`PushStreamShared::select`]
-//!   functions.
+//! - They can be created as a byproduct of the [`PushStreamPrivate::select`] or
+//!   [`PushStreamShared::select`] functions.
 //!
 //! # Push API
 //!
@@ -70,24 +69,23 @@
 //!
 //! The following is an overview of the trait hierarchy:
 //!
-//! - The [`PushStream`] trait serves as the base of the trait
-//!   hierarchy.  It provides functionality for finishing and cancelling
-//!   batches.
+//! - The [`PushStream`] trait serves as the base of the trait hierarchy.  It
+//!   provides functionality for finishing and cancelling batches.
 //!
-//! - The [`PushStreamAdd`] trait provides functionality for adding
-//!   messages to a batch.
+//! - The [`PushStreamAdd`] trait provides functionality for adding messages to
+//!   a batch.
 //!
-//! - Functionality for creating batches is divided into two
-//!   sub-hierarchies, depending on whether the stream has multiple
-//!   parties (shared) or not (private):
+//! - Functionality for creating batches is divided into two sub-hierarchies,
+//!   depending on whether the stream has multiple parties (shared) or not
+//!   (private):
 //!
 //!   - The [`PushStreamPrivate`]/[`PushStreamShared`] traits provide
-//!     functionality for creating batches.  [`PushStreamShared`]
-//!     differs from [`PushStreamPrivate`] in that it requires a set
-//!     of parties to start a batch.
+//!     functionality for creating batches.  [`PushStreamShared`] differs from
+//!     [`PushStreamPrivate`] in that it requires a set of parties to start a
+//!     batch.
 //!
-//!   - The [`PushStreamPrivateSingle`]/[`PushStreamSharedSingle`]
-//!     traits provide single-message pushing as a derived form.
+//!   - The [`PushStreamPrivateSingle`]/[`PushStreamSharedSingle`] traits
+//!     provide single-message pushing as a derived form.
 //!
 //! ## Fragment API
 //!
@@ -98,11 +96,11 @@
 //! then select which fragments to send.  There are two traits in this
 //! hierarchy, which have essentially the same interface:
 //!
-//! - The [`LargeObjStream`] provides functionality for selecting
-//!   fragments for an already existing transfer.
+//! - The [`LargeObjStream`] provides functionality for selecting fragments for
+//!   an already existing transfer.
 //!
-//! - The [`LargeObjOfferStream`] provides functionality for selecting
-//!   fragments for starting a new transfer.
+//! - The [`LargeObjOfferStream`] provides functionality for selecting fragments
+//!   for starting a new transfer.
 
 use std::cell::RefCell;
 use std::cmp::Ordering;
@@ -166,8 +164,7 @@ pub trait PullStream<T> {
 ///
 /// # Type Parameters
 ///
-/// - `Party`: Type of counterparty IDs (this can be `()` if not
-///   applicable).
+/// - `Party`: Type of counterparty IDs (this can be `()` if not applicable).
 ///
 /// - `ID`: Type of substream IDs.
 ///
@@ -286,19 +283,19 @@ where
     ///
     /// - `ctx`: The context.
     ///
-    /// - `chans`: The [`Channels`](crate::channels::Channels)
-    ///   instance used to create this stream, or its substreams.
+    /// - `chans`: The [`Channels`](crate::channels::Channels) instance used to
+    ///   create this stream, or its substreams.
     ///
     /// # Return Value
     ///
     /// On success, returns a tuple consisting of the following:
     ///
-    /// 1. A set of [`Param`](crate::channels::Channels::Param)s, if
-    ///    there are any.
+    /// 1. A set of [`Param`](crate::channels::Channels::Param)s, if there are
+    ///    any.
     ///
     /// 1. The time at which
-    ///   [`shutdown_listen`](crate::channels::ChannelsShutdown::shutdown_listen)
-    ///   should be called on `chans` next.
+    ///    [`shutdown_listen`](crate::channels::ChannelsShutdown::shutdown_listen)
+    ///    should be called on `chans` next.
     fn shutdown_stream(
         self,
         ctx: &mut Ctx,
@@ -850,20 +847,17 @@ pub trait PushStreamShared<Ctx>:
     ///
     /// - `ctx`: The context.
     ///
-    /// - `selections`:
-    ///   [`Selections`](PushStreamShared::Selections) into which to
-    ///   save selections.
+    /// - `selections`: [`Selections`](PushStreamShared::Selections) into which
+    ///   to save selections.
     ///
-    /// - `parties`: [`Iterator`] of parties to for which to do
-    ///   selection.
+    /// - `parties`: [`Iterator`] of parties to for which to do selection.
     ///
     /// # Return Value
     ///
     /// Returns a tuple consisting of the following:
     ///
-    /// 1. A nested [`Result`]/[`RetryIndefResult`] providing a
-    ///    set of counterparty IDs that are part of the batch on
-    ///    success.
+    /// 1. A nested [`Result`]/[`RetryIndefResult`] providing a set of
+    ///    counterparty IDs that are part of the batch on success.
     ///
     /// 1. The [`PullStream`]s that were created, if any.
     fn select<'a, I>(
@@ -896,9 +890,8 @@ pub trait PushStreamShared<Ctx>:
     ///
     /// - `ctx`: The context.
     ///
-    /// - `selections`:
-    ///   [`Selections`](PushStreamShared::Selections) into which to
-    ///   save selections.
+    /// - `selections`: [`Selections`](PushStreamShared::Selections) into which
+    ///   to save selections.
     ///
     /// - `retry`: Retry information from the previous call to
     ///   [`select`](PushStreamShared::select).
@@ -907,9 +900,8 @@ pub trait PushStreamShared<Ctx>:
     ///
     /// Returns a tuple consisting of the following:
     ///
-    /// 1. A nested [`Result`]/[`RetryIndefResult`] providing a
-    ///    set of counterparty IDs that are part of the batch on
-    ///    success.
+    /// 1. A nested [`Result`]/[`RetryIndefResult`] providing a set of
+    ///    counterparty IDs that are part of the batch on success.
     ///
     /// 1. The [`PullStream`]s that were created, if any.
     fn retry_select(
@@ -939,9 +931,8 @@ pub trait PushStreamShared<Ctx>:
     ///
     /// - `ctx`: The context.
     ///
-    /// - `selections`:
-    ///   [`Selections`](PushStreamShared::Selections) into which to
-    ///   save selections.
+    /// - `selections`: [`Selections`](PushStreamShared::Selections) into which
+    ///   to save selections.
     ///
     /// - `err`: Completable error from the previous call to
     ///   [`select`](PushStreamShared::select).
@@ -950,9 +941,8 @@ pub trait PushStreamShared<Ctx>:
     ///
     /// Returns a tuple consisting of the following:
     ///
-    /// 1. A nested [`Result`]/[`RetryIndefResult`] providing a
-    ///    set of counterparty IDs that are part of the batch on
-    ///    success.
+    /// 1. A nested [`Result`]/[`RetryIndefResult`] providing a set of
+    ///    counterparty IDs that are part of the batch on success.
     ///
     /// 1. The [`PullStream`]s that were created, if any.
     fn complete_select(
@@ -988,9 +978,8 @@ pub trait PushStreamShared<Ctx>:
     ///   [`StartBatchStreamBatches`](PushStreamShared::StartBatchStreamBatches)
     ///   into which to record batch IDs.
     ///
-    /// - `selections`: [`Selections`](PushStreamShared::Selections)
-    ///   populated by a previous call to
-    ///   [`select`](PushStreamShared::select).
+    /// - `selections`: [`Selections`](PushStreamShared::Selections) populated
+    ///   by a previous call to [`select`](PushStreamShared::select).
     fn create_batch(
         &mut self,
         ctx: &mut Ctx,
@@ -1017,9 +1006,8 @@ pub trait PushStreamShared<Ctx>:
     ///   [`StartBatchStreamBatches`](PushStreamShared::StartBatchStreamBatches)
     ///   into which to record batch IDs.
     ///
-    /// - `selections`: [`Selections`](PushStreamShared::Selections)
-    ///   populated by a previous call to
-    ///   [`select`](PushStreamShared::select).
+    /// - `selections`: [`Selections`](PushStreamShared::Selections) populated
+    ///   by a previous call to [`select`](PushStreamShared::select).
     ///
     /// - `retry`: Retry information from the previous call to
     ///   [`create_batch`](PushStreamShared::create_batch).
@@ -1050,8 +1038,8 @@ pub trait PushStreamShared<Ctx>:
     ///   [`StartBatchStreamBatches`](PushStreamShared::StartBatchStreamBatches)
     ///   into which to record batch IDs.
     ///
-    /// - `selections`: [`Selections`](PushStreamShared::Selections)
-    ///   populated by a previous call to
+    /// - `selections`: [`Selections`](PushStreamShared::Selections) populated
+    ///   by a previous call to
     ///   [`create_batch`](PushStreamShared::create_batch).
     ///
     /// - `err`: Completable error from the previous call to
@@ -1087,16 +1075,15 @@ pub trait PushStreamShared<Ctx>:
     ///
     /// - `ctx`: The context.
     ///
-    /// - `parties`: [`Iterator`] of
-    ///   [`PartyID`](PushStreamPartyID::PartyID)s for which to create
-    ///   the batch.
+    /// - `parties`: [`Iterator`] of [`PartyID`](PushStreamPartyID::PartyID)s
+    ///   for which to create the batch.
     ///
     /// # Return Value
     ///
     /// Returns a tuple consisting of the following:
     ///
-    /// 1. A nested [`Result`]/[`RetryIndefResult`] providing the
-    ///    batch ID of the new batch.
+    /// 1. A nested [`Result`]/[`RetryIndefResult`] providing the batch ID of
+    ///    the new batch.
     ///
     /// 1. The [`PullStream`]s that were created, if any.
     fn start_batch<'a, I>(
@@ -1137,8 +1124,8 @@ pub trait PushStreamShared<Ctx>:
     ///
     /// Returns a tuple consisting of the following:
     ///
-    /// 1. A nested [`Result`]/[`RetryIndefResult`] providing the
-    ///    batch ID of the new batch.
+    /// 1. A nested [`Result`]/[`RetryIndefResult`] providing the batch ID of
+    ///    the new batch.
     ///
     /// 1. The [`PullStream`]s that were created, if any.
     fn retry_start_batch(
@@ -1176,8 +1163,8 @@ pub trait PushStreamShared<Ctx>:
     ///
     /// Returns a tuple consisting of the following:
     ///
-    /// 1. A nested [`Result`]/[`RetryIndefResult`] providing the
-    ///    batch ID of the new batch.
+    /// 1. A nested [`Result`]/[`RetryIndefResult`] providing the batch ID of
+    ///    the new batch.
     ///
     /// 1. The [`PullStream`]s that were created, if any.
     fn complete_start_batch(
@@ -1209,9 +1196,8 @@ pub trait PushStreamShared<Ctx>:
     ///
     /// - `ctx`: The context.
     ///
-    /// - `flags`: The [`StreamFlags`](PushStream::StreamFlags) used
-    ///   to prevent a batch from being aborted multiple times on the
-    ///   same stream..
+    /// - `flags`: The [`StreamFlags`](PushStream::StreamFlags) used to prevent
+    ///   a batch from being aborted multiple times on the same stream..
     ///
     /// - `err`: Completable error from the previous call to
     ///   [`start_batch`](PushStreamShared::start_batch).
@@ -1234,9 +1220,8 @@ pub trait PushStreamShared<Ctx>:
     ///
     /// - `ctx`: The context.
     ///
-    /// - `flags`: The [`StreamFlags`](PushStream::StreamFlags) used
-    ///   to prevent a batch from being aborted multiple times on the
-    ///   same stream..
+    /// - `flags`: The [`StreamFlags`](PushStream::StreamFlags) used to prevent
+    ///   a batch from being aborted multiple times on the same stream..
     ///
     /// - `retry`: Retry information from the previous call to
     ///   [`abort_start_batch`](PushStreamShared::abort_start_batch).
@@ -1325,9 +1310,8 @@ pub trait PushStreamPrivate<Ctx>: PushStream<Ctx> + PullStreamsOutput {
     ///
     /// - `ctx`: The context.
     ///
-    /// - `selections`:
-    ///   [`Selections`](PushStreamPrivate::Selections) into which to
-    ///   save selections.
+    /// - `selections`: [`Selections`](PushStreamPrivate::Selections) into which
+    ///   to save selections.
     ///
     /// # Return Value
     ///
@@ -1355,9 +1339,8 @@ pub trait PushStreamPrivate<Ctx>: PushStream<Ctx> + PullStreamsOutput {
     ///
     /// - `ctx`: The context.
     ///
-    /// - `selections`:
-    ///   [`Selections`](PushStreamPrivate::Selections) into which to
-    ///   save selections.
+    /// - `selections`: [`Selections`](PushStreamPrivate::Selections) into which
+    ///   to save selections.
     ///
     /// - `retry`: Retry information from the previous call to
     ///   [`select`](PushStreamPrivate::select).
@@ -1389,9 +1372,8 @@ pub trait PushStreamPrivate<Ctx>: PushStream<Ctx> + PullStreamsOutput {
     ///
     /// - `ctx`: The context.
     ///
-    /// - `selections`:
-    ///   [`Selections`](PushStreamPrivate::Selections) into which to
-    ///   save selections.
+    /// - `selections`: [`Selections`](PushStreamPrivate::Selections) into which
+    ///   to save selections.
     ///
     /// - `err`: Completable error from the previous call to
     ///   [`select`](PushStreamPrivate::select).
@@ -1429,9 +1411,8 @@ pub trait PushStreamPrivate<Ctx>: PushStream<Ctx> + PullStreamsOutput {
     ///   [`StartBatchStreamBatches`](PushStreamPrivate::StartBatchStreamBatches)
     ///   into which to record batch IDs.
     ///
-    /// - `selections`: [`Selections`](PushStreamPrivate::Selections)
-    ///   populated by a previous call to
-    ///   [`select`](PushStreamPrivate::select).
+    /// - `selections`: [`Selections`](PushStreamPrivate::Selections) populated
+    ///   by a previous call to [`select`](PushStreamPrivate::select).
     fn create_batch(
         &mut self,
         ctx: &mut Ctx,
@@ -1458,9 +1439,8 @@ pub trait PushStreamPrivate<Ctx>: PushStream<Ctx> + PullStreamsOutput {
     ///   [`StartBatchStreamBatches`](PushStreamPrivate::StartBatchStreamBatches)
     ///   into which to record batch IDs.
     ///
-    /// - `selections`: [`Selections`](PushStreamPrivate::Selections)
-    ///   populated by a previous call to
-    ///   [`select`](PushStreamPrivate::select).
+    /// - `selections`: [`Selections`](PushStreamPrivate::Selections) populated
+    ///   by a previous call to [`select`](PushStreamPrivate::select).
     ///
     /// - `retry`: Retry information from the previous call to
     ///   [`create_batch`](PushStreamPrivate::create_batch).
@@ -1491,8 +1471,8 @@ pub trait PushStreamPrivate<Ctx>: PushStream<Ctx> + PullStreamsOutput {
     ///   [`StartBatchStreamBatches`](PushStreamPrivate::StartBatchStreamBatches)
     ///   into which to record batch IDs.
     ///
-    /// - `selections`: [`Selections`](PushStreamPrivate::Selections)
-    ///   populated by a previous call to
+    /// - `selections`: [`Selections`](PushStreamPrivate::Selections) populated
+    ///   by a previous call to
     ///   [`create_batch`](PushStreamPrivate::create_batch).
     ///
     /// - `err`: Completable error from the previous call to
@@ -1527,8 +1507,8 @@ pub trait PushStreamPrivate<Ctx>: PushStream<Ctx> + PullStreamsOutput {
     ///
     /// Returns a tuple consisting of the following:
     ///
-    /// 1. A nested [`Result`]/[`RetryIndefResult`] providing the
-    ///    batch ID of the new batch.
+    /// 1. A nested [`Result`]/[`RetryIndefResult`] providing the batch ID of
+    ///    the new batch.
     ///
     /// 1. The [`PullStream`]s that were created, if any.
     fn start_batch(
@@ -1561,8 +1541,8 @@ pub trait PushStreamPrivate<Ctx>: PushStream<Ctx> + PullStreamsOutput {
     ///
     /// Returns a tuple consisting of the following:
     ///
-    /// 1. A nested [`Result`]/[`RetryIndefResult`] providing the
-    ///    batch ID of the new batch.
+    /// 1. A nested [`Result`]/[`RetryIndefResult`] providing the batch ID of
+    ///    the new batch.
     ///
     /// 1. The [`PullStream`]s that were created, if any.
     fn retry_start_batch(
@@ -1596,8 +1576,8 @@ pub trait PushStreamPrivate<Ctx>: PushStream<Ctx> + PullStreamsOutput {
     ///
     /// Returns a tuple consisting of the following:
     ///
-    /// 1. A nested [`Result`]/[`RetryIndefResult`] providing the
-    ///    batch ID of the new batch.
+    /// 1. A nested [`Result`]/[`RetryIndefResult`] providing the batch ID of
+    ///    the new batch.
     ///
     /// 1. The [`PullStream`]s that were created, if any.
     fn complete_start_batch(
@@ -1625,9 +1605,8 @@ pub trait PushStreamPrivate<Ctx>: PushStream<Ctx> + PullStreamsOutput {
     ///
     /// - `ctx`: The context.
     ///
-    /// - `flags`: The [`StreamFlags`](PushStream::StreamFlags) used
-    ///   to prevent a batch from being aborted multiple times on the
-    ///   same stream..
+    /// - `flags`: The [`StreamFlags`](PushStream::StreamFlags) used to prevent
+    ///   a batch from being aborted multiple times on the same stream..
     ///
     /// - `err`: Completable error from the previous call to
     ///   [`start_batch`](PushStreamPrivate::start_batch).
@@ -1650,9 +1629,8 @@ pub trait PushStreamPrivate<Ctx>: PushStream<Ctx> + PullStreamsOutput {
     ///
     /// - `ctx`: The context.
     ///
-    /// - `flags`: The [`StreamFlags`](PushStream::StreamFlags) used
-    ///   to prevent a batch from being aborted multiple times on the
-    ///   same stream..
+    /// - `flags`: The [`StreamFlags`](PushStream::StreamFlags) used to prevent
+    ///   a batch from being aborted multiple times on the same stream..
     ///
     /// - `retry`: Retry information from the previous call to
     ///   [`abort_start_batch`](PushStreamPrivate::abort_start_batch).
@@ -1705,9 +1683,9 @@ pub trait LargeObjStream<Ctx>: PullStreamsOutput {
     ///
     /// Returns a tuple consisting of the following:
     ///
-    /// 1. A nested [`Result`]/[`RetryIndefResult`] providing a pair
-    ///    containing the next time to push fragments, and the set of
-    ///    parties for which fragments were pushed.
+    /// 1. A nested [`Result`]/[`RetryIndefResult`] providing a pair containing
+    ///    the next time to push fragments, and the set of parties for which
+    ///    fragments were pushed.
     ///
     /// 1. The [`PullStream`]s that were created, if any.
     fn push_frags(
@@ -1750,9 +1728,9 @@ pub trait LargeObjStream<Ctx>: PullStreamsOutput {
     ///
     /// Returns a tuple consisting of the following:
     ///
-    /// 1. A nested [`Result`]/[`RetryIndefResult`] providing a pair
-    ///    containing the next time to push fragments, and the set of
-    ///    parties for which fragments were pushed.
+    /// 1. A nested [`Result`]/[`RetryIndefResult`] providing a pair containing
+    ///    the next time to push fragments, and the set of parties for which
+    ///    fragments were pushed.
     ///
     /// 1. The [`PullStream`]s that were created, if any.
     fn retry_push_frags(
@@ -1796,9 +1774,9 @@ pub trait LargeObjStream<Ctx>: PullStreamsOutput {
     ///
     /// Returns a tuple consisting of the following:
     ///
-    /// 1. A nested [`Result`]/[`RetryIndefResult`] providing a pair
-    ///    containing the next time to push fragments, and the set of
-    ///    parties for which fragments were pushed.
+    /// 1. A nested [`Result`]/[`RetryIndefResult`] providing a pair containing
+    ///    the next time to push fragments, and the set of parties for which
+    ///    fragments were pushed.
     ///
     /// 1. The [`PullStream`]s that were created, if any.
     fn complete_push_frags(
@@ -1830,8 +1808,8 @@ pub trait LargeObjStream<Ctx>: PullStreamsOutput {
 ///
 /// # Type Parameters
 ///
-/// - `H`: Type of
-///   [`HashAlgo`](constellation_common::hashid::HashAlgo) for hashes.
+/// - `H`: Type of [`HashAlgo`](constellation_common::hashid::HashAlgo) for
+///   hashes.
 ///
 /// - `Ctx`: Type of contexts.
 pub trait LargeObjOfferStream<H, Ctx>: LargeObjStream<Ctx>
@@ -1861,9 +1839,9 @@ where
     ///
     /// Returns a tuple consisting of the following:
     ///
-    /// 1. A nested [`Result`]/[`RetryIndefResult`] providing a pair
-    ///    containing the next time to push fragments, and the set of
-    ///    parties for which fragments were pushed.
+    /// 1. A nested [`Result`]/[`RetryIndefResult`] providing a pair containing
+    ///    the next time to push fragments, and the set of parties for which
+    ///    fragments were pushed.
     ///
     /// 1. The [`PullStream`]s that were created, if any.
     fn push_offer(
@@ -1906,9 +1884,9 @@ where
     ///
     /// Returns a tuple consisting of the following:
     ///
-    /// 1. A nested [`Result`]/[`RetryIndefResult`] providing a pair
-    ///    containing the next time to push fragments, and the set of
-    ///    parties for which fragments were pushed.
+    /// 1. A nested [`Result`]/[`RetryIndefResult`] providing a pair containing
+    ///    the next time to push fragments, and the set of parties for which
+    ///    fragments were pushed.
     ///
     /// 1. The [`PullStream`]s that were created, if any.
     fn retry_push_offer(
@@ -1952,9 +1930,9 @@ where
     ///
     /// Returns a tuple consisting of the following:
     ///
-    /// 1. A nested [`Result`]/[`RetryIndefResult`] providing a pair
-    ///    containing the next time to push fragments, and the set of
-    ///    parties for which fragments were pushed.
+    /// 1. A nested [`Result`]/[`RetryIndefResult`] providing a pair containing
+    ///    the next time to push fragments, and the set of parties for which
+    ///    fragments were pushed.
     ///
     /// 1. The [`PullStream`]s that were created, if any.
     fn complete_push_offer(
@@ -2020,9 +1998,8 @@ pub trait PushStreamSharedSingle<T, Ctx>:
     ///
     /// - `ctx`: The context.
     ///
-    /// - `parties`: [`Iterator`] of
-    ///   [`PartyID`](PushStreamPartyID::PartyID)s for which to create
-    ///   the batch.
+    /// - `parties`: [`Iterator`] of [`PartyID`](PushStreamPartyID::PartyID)s
+    ///   for which to create the batch.
     ///
     /// - `msg`: Message to send.
     fn push<'a, I>(

@@ -133,9 +133,9 @@ where
 ///
 /// - `addr`: The endpoint address.
 ///
-/// - `verify`: The verification address (optional).  This is
-///   typically used to set a specific verification address for TLS
-///   sessions.  This field is optional.
+/// - `verify`: The verification address (optional).  This is typically used to
+///   set a specific verification address for TLS sessions.  This field is
+///   optional.
 #[derive(Clone, Debug, Deserialize, PartialEq, PartialOrd, Serialize)]
 #[serde(rename_all = "kebab-case")]
 #[serde(rename = "connection-endpoint")]
@@ -215,33 +215,29 @@ pub struct ConnectionEndpoint<Verify, Endpoint> {
 ///
 /// The YAML format has the following fields, all of which are optional:
 ///
-/// - `success-score`: The factor by which a score is increased on
-///   success.
+/// - `success-score`: The factor by which a score is increased on success.
 ///
 /// - `success-max-count`: The maximum number of successes to remember.
 ///
-/// - `success-decay-rate`: The rate at which success scores decay
-///   with time.
+/// - `success-decay-rate`: The rate at which success scores decay with time.
 ///
-/// - `success-max-decay-time`: The length of time for which a success
-///   is remembered.
+/// - `success-max-decay-time`: The length of time for which a success is
+///   remembered.
 ///
-/// - `success-cancel-fails`: The number of failures that can be
-///   canceled by a subsequent success.
+/// - `success-cancel-fails`: The number of failures that can be canceled by a
+///   subsequent success.
 ///
-/// - `fail-score`: The factor by which a score is multiplied on
-///   failure.
+/// - `fail-score`: The factor by which a score is multiplied on failure.
 ///
 /// - `fail-max-count`: The maximum number of failures to remember.
 ///
-/// - `fail-decay-rate`: The rate at which failure scores decay
-///   with time.
+/// - `fail-decay-rate`: The rate at which failure scores decay with time.
 ///
-/// - `fail-max-decay-time`: The length of time for which a failure
-///   is remembered.
+/// - `fail-max-decay-time`: The length of time for which a failure is
+///   remembered.
 ///
-/// - `retry-steepness`: Steepness of the logistic curve used for the
-///   retry factor.
+/// - `retry-steepness`: Steepness of the logistic curve used for the retry
+///   factor.
 ///
 /// - `retry-max-count`: Maximum number of retries.
 ///
@@ -302,9 +298,8 @@ pub struct FarSchedulerConfig {
 ///
 /// - `decoder`: Configuration for the decoder for payload messages.
 ///
-/// - `tombstone-duration`: The length of time to remember a message
-///   hash, and report any new message with that hash as already
-///   received.
+/// - `tombstone-duration`: The length of time to remember a message hash, and
+///   report any new message with that hash as already received.
 ///
 /// - `inbound-size-hint`: The expected number of inbound transfers.
 ///
@@ -420,11 +415,11 @@ pub struct MulticastPartyConfig<PartyID, Stream> {
 ///
 /// - `msg-authn`: Configuration for the message authenticator.
 ///
-/// - `num-events`: Size hint for the number of delayed push events
-///   likely to be live at any point.  This field is optional.
+/// - `num-events`: Size hint for the number of delayed push events likely to be
+///   live at any point.  This field is optional.
 ///
-/// - `num-sessions`: Size hint for the number of channels likely to
-///   be live at any point.  This field is optional.
+/// - `num-sessions`: Size hint for the number of channels likely to be live at
+///   any point.  This field is optional.
 ///
 /// Additionally, configurations for the
 /// [`Channels`](crate::channels::Channels) instance, the
@@ -458,14 +453,14 @@ pub struct PollThreadConfig<Channels, Mode, Stream, MsgAuthN> {
 ///
 /// The YAML format has three fields, all of which are optional:
 ///
-/// - `num-events`: Size hint for the number of delayed push events
-///   likely to be live at any point.  This field is optional.
+/// - `num-events`: Size hint for the number of delayed push events likely to be
+///   live at any point.  This field is optional.
 ///
-/// - `num-sessions`: Size hint for the number of channels likely to
-///   be live at any point.  This field is optional.
+/// - `num-sessions`: Size hint for the number of channels likely to be live at
+///   any point.  This field is optional.
 ///
-/// - `num-dispatched`: Size hint for the number of counterparties
-///   likely to be live at any point.  This field is optional.
+/// - `num-dispatched`: Size hint for the number of counterparties likely to be
+///   live at any point.  This field is optional.
 ///
 /// Additionally, configurations for the
 /// [`Channels`](crate::channels::Channels) instance and the
@@ -502,8 +497,7 @@ pub struct DispatchThreadConfig<Channels, Mode> {
 ///
 /// The YAML format has a single optional field:
 ///
-/// - `retries-hint`: The number of retries expected to be live at any
-///   point.
+/// - `retries-hint`: The number of retries expected to be live at any point.
 #[derive(
     Clone, Debug, Default, Deserialize, PartialEq, PartialOrd, Serialize,
 )]
@@ -522,11 +516,11 @@ pub struct PrivateDatagramModeConfig {
 ///
 /// The YAML format has two fields, both of which are optional:
 ///
-/// - `msg-retries-hint`: The maximum number of message retries
-///   expected to be live at any point.
+/// - `msg-retries-hint`: The maximum number of message retries expected to be
+///   live at any point.
 ///
-/// - `frag-retries-hint`: The maximum number of fragment retries
-///   expected to be live at any point.
+/// - `frag-retries-hint`: The maximum number of fragment retries expected to be
+///   live at any point.
 #[derive(
     Clone, Debug, Default, Deserialize, PartialEq, PartialOrd, Serialize,
 )]
@@ -547,11 +541,11 @@ pub struct PrivateLargeObjModeConfig {
 ///
 /// The YAML format has two fields, both of which are optional:
 ///
-/// - `msg-retries-hint`: The maximum number of message retries
-///   expected to be live at any point.
+/// - `msg-retries-hint`: The maximum number of message retries expected to be
+///   live at any point.
 ///
-/// - `frag-retries-hint`: The maximum number of fragment retries
-///   expected to be live at any point.
+/// - `frag-retries-hint`: The maximum number of fragment retries expected to be
+///   live at any point.
 #[derive(
     Clone, Debug, Default, Deserialize, PartialEq, PartialOrd, Serialize,
 )]
@@ -572,8 +566,7 @@ pub struct SharedLargeObjModeConfig {
 ///
 /// The YAML format has a single optional field:
 ///
-/// - `retries-hint`: The number of retries expected to be live at any
-///   point.
+/// - `retries-hint`: The number of retries expected to be live at any point.
 #[derive(
     Clone, Debug, Default, Deserialize, PartialEq, PartialOrd, Serialize,
 )]
@@ -592,8 +585,7 @@ pub struct SharedDatagramModeConfig {
 ///
 /// The YAML format has a single field:
 ///
-/// - `parties`: A sequence of [`MulticastPartyConfig`]s describing
-///   each party.
+/// - `parties`: A sequence of [`MulticastPartyConfig`]s describing each party.
 ///
 /// Additionally, a [`BatchSlotsConfig`] is directly incorporated
 /// (flattened).
@@ -652,11 +644,11 @@ impl<Channels, Mode> DispatchThreadConfig<Channels, Mode> {
     ///
     /// - `mode`: Configuration for the push mode used to send messages.
     ///
-    /// - `nevents`: Size hint for the number of delayed push events
-    ///   likely to be live at any point.
-    ///
-    /// - `nsessions`: Size hint for the number of channels likely to
+    /// - `nevents`: Size hint for the number of delayed push events likely to
     ///   be live at any point.
+    ///
+    /// - `nsessions`: Size hint for the number of channels likely to be live at
+    ///   any point.
     #[inline]
     pub fn new(
         channels: Channels,
@@ -721,14 +713,13 @@ impl<Channels, Mode> DispatchThreadConfig<Channels, Mode> {
     ///
     /// 1. Configuration for the push mode used to send messages.
     ///
-    /// 1. Size hint for the number of delayed push events
-    ///    likely to be live at any point.
+    /// 1. Size hint for the number of delayed push events likely to be live at
+    ///    any point.
     ///
-    /// 1. Size hint for the number of channels likely to
-    ///    be live at any point.
+    /// 1. Size hint for the number of channels likely to be live at any point.
     ///
-    /// 1. Size hint for the number of counterparties
-    ///    likely to be live at any point.
+    /// 1. Size hint for the number of counterparties likely to be live at any
+    ///    point.
     #[inline]
     pub fn take(
         self
@@ -770,11 +761,11 @@ impl<Channels, Mode, Stream, MsgAuthN>
     ///
     /// - `msg_auth`: Configuration for message authentication.
     ///
-    /// - `nevents`: Size hint for the number of delayed push events
-    ///   likely to be live at any point.
-    ///
-    /// - `nsessions`: Size hint for the number of channels likely to
+    /// - `nevents`: Size hint for the number of delayed push events likely to
     ///   be live at any point.
+    ///
+    /// - `nsessions`: Size hint for the number of channels likely to be live at
+    ///   any point.
     #[inline]
     pub fn new(
         channels: Channels,
@@ -845,11 +836,10 @@ impl<Channels, Mode, Stream, MsgAuthN>
     ///
     /// 1. Configuration for message authentication.
     ///
-    /// 1. Size hint for the number of delayed push events
-    ///    likely to be live at any point.
+    /// 1. Size hint for the number of delayed push events likely to be live at
+    ///    any point.
     ///
-    /// 1. Size hint for the number of channels likely to
-    ///    be live at any point.
+    /// 1. Size hint for the number of channels likely to be live at any point.
     #[inline]
     pub fn take(
         self
@@ -874,8 +864,8 @@ impl PrivateDatagramModeConfig {
     ///
     /// # Parameters
     ///
-    /// - `retries_hint`: The expected maximum number of retried sends
-    ///   live at any point.
+    /// - `retries_hint`: The expected maximum number of retried sends live at
+    ///   any point.
     #[inline]
     pub fn new(retries_hint: Option<usize>) -> Self {
         PrivateDatagramModeConfig {
@@ -906,11 +896,11 @@ impl PrivateLargeObjModeConfig {
     ///
     /// # Parameters
     ///
-    /// - `msg_retries_hint`: The maximum number of message retries
-    ///   expected to be live at any point.
+    /// - `msg_retries_hint`: The maximum number of message retries expected to
+    ///   be live at any point.
     ///
-    /// - `frag_retries_hint`: The maximum number of fragment retries
-    ///   expected to be live at any point.
+    /// - `frag_retries_hint`: The maximum number of fragment retries expected
+    ///   to be live at any point.
     #[inline]
     pub fn new(
         msg_retries_hint: Option<usize>,
@@ -943,11 +933,11 @@ impl PrivateLargeObjModeConfig {
     ///
     /// Returns a tuple consisting of the following:
     ///
-    /// 1. The maximum number of message retries expected to be live
-    ///    at any point.
+    /// 1. The maximum number of message retries expected to be live at any
+    ///    point.
     ///
-    /// 1. The maximum number of fragment retries expected to be live
-    ///    at any point.
+    /// 1. The maximum number of fragment retries expected to be live at any
+    ///    point.
     #[inline]
     pub fn take(self) -> (Option<usize>, Option<usize>) {
         (self.msg_retries_hint, self.frag_retries_hint)
@@ -959,8 +949,8 @@ impl SharedDatagramModeConfig {
     ///
     /// # Parameters
     ///
-    /// - `retries_hint`: The expected maximum number of retried sends
-    ///   live at any point.
+    /// - `retries_hint`: The expected maximum number of retried sends live at
+    ///   any point.
     #[inline]
     pub fn new(retries_hint: Option<usize>) -> Self {
         SharedDatagramModeConfig {
@@ -991,11 +981,11 @@ impl SharedLargeObjModeConfig {
     ///
     /// # Parameters
     ///
-    /// - `msg_retries_hint`: The maximum number of message retries
-    ///   expected to be live at any point.
+    /// - `msg_retries_hint`: The maximum number of message retries expected to
+    ///   be live at any point.
     ///
-    /// - `frag_retries_hint`: The maximum number of fragment retries
-    ///   expected to be live at any point.
+    /// - `frag_retries_hint`: The maximum number of fragment retries expected
+    ///   to be live at any point.
     #[inline]
     pub fn new(
         msg_retries_hint: Option<usize>,
@@ -1028,11 +1018,11 @@ impl SharedLargeObjModeConfig {
     ///
     /// Returns a tuple consisting of the following:
     ///
-    /// 1. The maximum number of message retries expected to be live
-    ///    at any point.
+    /// 1. The maximum number of message retries expected to be live at any
+    ///    point.
     ///
-    /// 1. The maximum number of fragment retries expected to be live
-    ///    at any point.
+    /// 1. The maximum number of fragment retries expected to be live at any
+    ///    point.
     #[inline]
     pub fn take(self) -> (Option<usize>, Option<usize>) {
         (self.msg_retries_hint, self.frag_retries_hint)
@@ -1383,14 +1373,14 @@ where
     ///
     /// - `ids`: ID generator configuration.
     ///
-    /// - `tombstone_duration`: How long to remember hashes for
-    ///   completed transfers.
+    /// - `tombstone_duration`: How long to remember hashes for completed
+    ///   transfers.
     ///
-    /// - `inbound_size_hint`: Expected maximum number of simultaneous
-    ///    inbound transfers.
+    /// - `inbound_size_hint`: Expected maximum number of simultaneous inbound
+    ///   transfers.
     ///
-    /// - `outbound_size_hint`: Expected maximum number of simultaneous
-    ///    outbound transfers.
+    /// - `outbound_size_hint`: Expected maximum number of simultaneous outbound
+    ///   transfers.
     #[inline]
     pub fn new(
         retry: Retry,
@@ -1467,11 +1457,11 @@ where
     ///
     /// 1. [`Retry`] configuration for retrying sends.
     ///
-    /// 1. [`Encoder`](constellation_common::codec::Encoder)
-    ///    configuration for encoding payload messages.
+    /// 1. [`Encoder`](constellation_common::codec::Encoder) configuration for
+    ///    encoding payload messages.
     ///
-    /// 1. [`Decoder`](constellation_common::codec::Decoder)
-    /// configuration for decoding payload messages.
+    /// 1. [`Decoder`](constellation_common::codec::Decoder) configuration for
+    ///    decoding payload messages.
     ///
     /// 1. ID generator configuration.
     ///
@@ -1531,8 +1521,8 @@ where
     ///
     /// - `retry`: The [`Retry`] configuration for name resolution.
     ///
-    /// - `connections`: The [`ConnectionConfig`]s describing how to
-    ///   connect to the counterparty.
+    /// - `connections`: The [`ConnectionConfig`]s describing how to connect to
+    ///   the counterparty.
     ///
     /// - `size_hint`: The expected maximum number of channel options.
     #[inline]

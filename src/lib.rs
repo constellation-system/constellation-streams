@@ -52,20 +52,21 @@
 //! trait for this API, which handles completing batches.  Key
 //! subtraits are [`PushStreamAdd`](crate::stream::PushStreamAdd),
 //! which handles adding messages to a batch, and
-//! [`PushStreamPrivate`](crate::stream::PushStreamPrivate)/[`PushStreamShared`](crate::stream::PushStreamShared),
-//! which handle creating batches.  It also provides a number of
-//! useful combinators for building push streams:
+//! [`PushStreamPrivate`](crate::stream::PushStreamPrivate)/
+//! [`PushStreamShared`](crate::stream::PushStreamShared), which handle creating
+//! batches.  It also provides a number of useful combinators for building push
+//! streams:
 //!
 //! - [`StreamSelector`](crate::select::StreamSelector): Selects from among
 //!   several options for communicating with a given counterparty, and maintains
 //!   a success/failure history for informing the selection.
 //!
-//!   - [`DispatchSelector`](crate::select::dispatch::DispatchSelector):
-//!     Similar to [`StreamSelector`](crate::select::StreamSelector),
-//!     but does not request underlying streams from a
-//!     [`Channels`](crate::channels::Channels) instance; rather, it
-//!     maintains a set that have been provided and selects amongst
-//!     them.  This is used for a "dispatch"-style pattern.
+//!   - [`DispatchSelector`](crate::select::dispatch::DispatchSelector): Similar
+//!     to [`StreamSelector`](crate::select::StreamSelector), but does not
+//!     request underlying streams from a
+//!     [`Channels`](crate::channels::Channels) instance; rather, it maintains a
+//!     set that have been provided and selects amongst them.  This is used for
+//!     a "dispatch"-style pattern.
 //!
 //! - [`StreamMulticaster`](crate::multicast::StreamMulticaster): Synthetic
 //!   multicasting combinator, manages communications with multiple parties as a
@@ -182,35 +183,33 @@
 //! These form a "quadrant" on two axes:
 //!
 //! - **Private vs. Shared**: The private variants use a
-//!   [`StreamSelector`](crate::select::StreamSelector) at the top
-//!   level to manage communications with a single party.  The shared
-//!   variants use a
-//!   [`StreamMulticaster`](crate::multicast::StreamMulticaster) at
-//!   the top level to manage communications with multiple parties.
+//!   [`StreamSelector`](crate::select::StreamSelector) at the top level to
+//!   manage communications with a single party.  The shared variants use a
+//!   [`StreamMulticaster`](crate::multicast::StreamMulticaster) at the top
+//!   level to manage communications with multiple parties.
 //!
-//! - **Datagram vs Large Object**: The datagram variants send
-//!   messages as individual datagrams.  The large object variants use
-//!   [`LargeObjProto`](crate::large_obj::LargeObjProto) to send
-//!   larger messages.
+//! - **Datagram vs Large Object**: The datagram variants send messages as
+//!   individual datagrams.  The large object variants use
+//!   [`LargeObjProto`](crate::large_obj::LargeObjProto) to send larger
+//!   messages.
 //!
 //! # Manager Threads
 //!
 //! Two [`mio`]-based thread implementations are provided that manage
 //! the "push" and "pull" sides of the streams API:
 //!
-//! - [`poll`](crate::threads::poll): Manages a fixed stream for
-//!   communicating with a specific counterparty or set of
-//!   counterparties.  This thread implementation is parameterized on
-//!   [`PushMode`](crate::threads::PushMode), permitting use with any
-//!   of the implementations thereof.  Connection attempts by unknown
-//!   parties will be rejected.`
+//! - [`poll`](crate::threads::poll): Manages a fixed stream for communicating
+//!   with a specific counterparty or set of counterparties.  This thread
+//!   implementation is parameterized on [`PushMode`](crate::threads::PushMode),
+//!   permitting use with any of the implementations thereof.  Connection
+//!   attempts by unknown parties will be rejected.`
 //!
 //! - [`dispatch`](crate::threads::dispatch): Manages a dynamic set of
-//!   counterparties that each have individual sessions that are
-//!   created upon first contact.  A
-//!   [`DispatchSelector`](crate::select::dispatch::DispatchSelector)
-//!   stream will be created for each session, and subsequent streams
-//!   created for the same party will be added to the
+//!   counterparties that each have individual sessions that are created upon
+//!   first contact.  A
+//!   [`DispatchSelector`](crate::select::dispatch::DispatchSelector) stream
+//!   will be created for each session, and subsequent streams created for the
+//!   same party will be added to the
 //!   [`DispatchSelector`](crate::select::dispatch::DispatchSelector).
 #![allow(clippy::redundant_field_names)]
 #![allow(clippy::too_many_arguments)]

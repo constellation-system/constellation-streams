@@ -468,8 +468,7 @@ where
 ///
 /// - `F`: Type of [`Frags`] instance used.
 ///
-/// - `Types`: [`LargeObjProtoTypes`] instance providing other type
-///   parameters.
+/// - `Types`: [`LargeObjProtoTypes`] instance providing other type parameters.
 pub struct LargeObjProto<InMsg, OutMsg, PartyID, F, Types>
 where
     Types: LargeObjProtoTypes<InMsg, OutMsg>,
@@ -636,7 +635,7 @@ pub enum LargeObjRecvError<H, Auth, Decode, Upstream, Frags> {
         /// Hash ID of the object.
         hash: H,
         /// Transfer ID.
-        id: LargeObjID,
+        id: LargeObjID
     },
     /// No hash entry was found for a given transfer.
     ///
@@ -645,7 +644,7 @@ pub enum LargeObjRecvError<H, Auth, Decode, Upstream, Frags> {
         /// Hash ID of the object.
         hash: H,
         /// Transfer ID.
-        id: LargeObjID,
+        id: LargeObjID
     },
     /// No transfer was found for a given hash.
     ///
@@ -654,7 +653,7 @@ pub enum LargeObjRecvError<H, Auth, Decode, Upstream, Frags> {
         /// Hash ID of the object.
         hash: H,
         /// Transfer ID.
-        id: LargeObjID,
+        id: LargeObjID
     },
     /// A different tranfer exists under the same hash ID.
     ///
@@ -889,8 +888,7 @@ where
     ///
     /// # Parameters
     ///
-    /// - `frags`: The [`OutboundFrags`] from which to obtain the
-    ///   offered data.
+    /// - `frags`: The [`OutboundFrags`] from which to obtain the offered data.
     ///
     /// - `hash`: The hash ID of the message.
     ///
@@ -968,8 +966,7 @@ where
     ///
     /// # Parameters
     ///
-    /// - `frags`: The [`OutboundFrags`] from which to obtain the
-    ///   fragments.
+    /// - `frags`: The [`OutboundFrags`] from which to obtain the fragments.
     ///
     /// - `hash`: The hash ID of the message.
     ///
@@ -1018,8 +1015,8 @@ where
     ///
     /// - `id`: The transfer ID.
     ///
-    /// - `reqs`: An [`Iterator`] of requests, obtained from a
-    ///   [`Frags`] instance.
+    /// - `reqs`: An [`Iterator`] of requests, obtained from a [`Frags`]
+    ///   instance.
     #[inline]
     pub fn reqs<I>(
         id: LargeObjID,
@@ -1854,11 +1851,9 @@ where
     ///
     /// # Parameters
     ///
-    /// - `config`: Configuration object for the `LargeObjProto`
-    ///   instance.
+    /// - `config`: Configuration object for the `LargeObjProto` instance.
     ///
-    /// - `upstream`: [`AuthNMsgRecv`] instance for receiving payload
-    ///   messages.
+    /// - `upstream`: [`AuthNMsgRecv`] instance for receiving payload messages.
     ///
     /// - `msgs`: Message generator for payload messages.
     ///
@@ -1866,8 +1861,7 @@ where
     ///
     /// - `hash`: Hash algorithm instance.
     ///
-    /// - `notify`: [`Notify`] for signalling available protocol
-    ///   messages.
+    /// - `notify`: [`Notify`] for signalling available protocol messages.
     pub fn create(
         config: LargeObjProtoConfig<
             Types::EncoderConfig,

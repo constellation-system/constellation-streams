@@ -171,10 +171,10 @@ pub struct StreamSelectorBatch<Epoch, BatchID> {
 ///     will resolve the name to obtain a set of IP addresses.
 ///
 ///  2. When a connection option's set of endpoint addresses changes, the set of
-///     channels is obtained from its [`Channels`] instance. All possible pairings
-///     of channels and endpoint addresses are checked for compatibility.  The
-///     full set of compatible channel-endpoint pairings then becomes the set of
-///     streams for this connection option.
+///     channels is obtained from its [`Channels`] instance. All possible
+///     pairings of channels and endpoint addresses are checked for
+///     compatibility.  The full set of compatible channel-endpoint pairings
+///     then becomes the set of streams for this connection option.
 ///
 ///  3. Whenever any connection option's set of streams changes, all streams for
 ///     all connection options are collected, and given dense integer indexes.

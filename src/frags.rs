@@ -248,8 +248,8 @@ impl InboundFrags {
     ///
     /// # Parameters
     ///
-    /// - `buf`: The buffer into which to store acknowledgements.  The
-    ///   format of tuples is as follows:
+    /// - `buf`: The buffer into which to store acknowledgements.  The format of
+    ///   tuples is as follows:
     ///
     ///   1. `true` for an acknowledgement, `false` for a request.
     ///
@@ -528,8 +528,7 @@ impl OutboundFrags {
     ///
     /// # Parameters
     ///
-    /// - `max_bytes`: Maximum number of bytes for which to generate
-    /// an offer.
+    /// - `max_bytes`: Maximum number of bytes for which to generate an offer.
     pub fn offer_frag(
         &mut self,
         max_bytes: usize
@@ -580,8 +579,7 @@ impl OutboundFrags {
     ///
     /// - `buf`: Buffer of `(offset,length)` tuples to send.
     ///
-    /// - `max_bytes`: Maximum number of bytes for which to generate
-    /// an offer.
+    /// - `max_bytes`: Maximum number of bytes for which to generate an offer.
     pub fn data_frags(
         &mut self,
         // XXX make this not a tuple

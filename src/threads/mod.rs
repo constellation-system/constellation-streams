@@ -37,16 +37,16 @@
 //! dimensions:
 //!
 //! - [`PrivateDatagramPushMode`](crate::threads::private::PrivateDatagramPushMode): A [`PushStreamPrivate`](crate::stream::PushStreamPrivate)-based
-//! implementation that sends single datagrams.
+//!   implementation that sends single datagrams.
 //!
 //! - [`PrivateLargeObjPushMode`](crate::threads::private::PrivateLargeObjPushMode): A [`PushStreamPrivate`](crate::stream::PushStreamPrivate)-based
-//! implementation that uses [`LargeObjProto`].
+//!   implementation that uses [`LargeObjProto`].
 //!
 //! - [`SharedDatagramPushMode`](crate::threads::shared::SharedDatagramPushMode): A [`PushStreamShared`](crate::stream::PushStreamShared)-based
-//! implementation that sends single datagrams.
+//!   implementation that sends single datagrams.
 //!
 //! - [`SharedLargeObjPushMode`](crate::threads::shared::SharedLargeObjPushMode): A [`PushStreamShared`](crate::stream::PushStreamShared)-based
-//! implementation that uses [`LargeObjProto`].
+//!   implementation that uses [`LargeObjProto`].
 //!
 //! # Manager Threads
 //!
@@ -54,13 +54,12 @@
 //! completely manage sending and receiving using the streams API.
 //! There are two implementations:
 //!
-//! - [`poll`]: A thread that manages communications with a fixed set
-//!   of counterparties, proactively contacting them and rejecting
-//!   incoming communications from any unknown counterparty.
+//! - [`poll`]: A thread that manages communications with a fixed set of
+//!   counterparties, proactively contacting them and rejecting incoming
+//!   communications from any unknown counterparty.
 //!
-//! - [`dispatch`]: A thread that manages dynamic dispatch, creating
-//!   sessions for each counterparty and assigning incoming sessions
-//!   appropriately.
+//! - [`dispatch`]: A thread that manages dynamic dispatch, creating sessions
+//!   for each counterparty and assigning incoming sessions appropriately.
 
 use std::collections::BinaryHeap;
 use std::collections::HashSet;
@@ -116,14 +115,13 @@ pub mod types;
 ///
 /// # Type Parameters
 ///
-/// - `Stream`: Type of [`PushStream`](crate::stream::PushStream) to
-///   use for sending.
+/// - `Stream`: Type of [`PushStream`](crate::stream::PushStream) to use for
+///   sending.
 ///
-/// - `Msgs`: Type of message mailbox to use for obtaining messages.
-///   This should implement the
-///   [`SharedMsgs`](constellation_common::net::SharedMsgs) or
-///   [`PrivateMsgs`](constellation_common::net::PrivateMsgs) trait,
-///   depending on the `Stream` type.
+/// - `Msgs`: Type of message mailbox to use for obtaining messages. This should
+///   implement the [`SharedMsgs`](constellation_common::net::SharedMsgs) or
+///   [`PrivateMsgs`](constellation_common::net::PrivateMsgs) trait, depending
+///   on the `Stream` type.
 ///
 /// - `Ctx`: Type of contexts.
 pub trait PushMode<Stream, Msgs, Ctx>: Sized
@@ -149,8 +147,8 @@ where
     ///
     /// - `sttream`: The stream to use to send.
     ///
-    /// - `live`: The set of [`Token`]s for streams that are available
-    ///   for sending.
+    /// - `live`: The set of [`Token`]s for streams that are available for
+    ///   sending.
     fn send_from_outbound(
         &mut self,
         ctx: &mut Ctx,
@@ -173,8 +171,8 @@ where
     ///
     /// - `sttream`: The stream to use to send.
     ///
-    /// - `live`: The set of [`Token`]s for streams that are available
-    ///   for sending.
+    /// - `live`: The set of [`Token`]s for streams that are available for
+    ///   sending.
     ///
     /// - `now`: The timestamp to use to determine present time.
     fn retry_pending(
@@ -200,8 +198,8 @@ where
     ///
     /// - `sttream`: The stream to use to send.
     ///
-    /// - `live`: The set of [`Token`]s for streams that are available
-    ///   for sending.
+    /// - `live`: The set of [`Token`]s for streams that are available for
+    ///   sending.
     fn complete_pending(
         &mut self,
         ctx: &mut Ctx,
@@ -230,8 +228,8 @@ where
     ///
     /// - `sttream`: The stream to use to send.
     ///
-    /// - `live`: The set of [`Token`]s for streams that are available
-    ///   for sending.
+    /// - `live`: The set of [`Token`]s for streams that are available for
+    ///   sending.
     ///
     /// - `now`: The timestamp to use to determine present time.
     fn retry_indefs(
@@ -404,8 +402,8 @@ impl PushModeResult {
     ///
     /// - `next_retry`: Time at which to retry stalled sends.
     ///
-    /// - `has_completes`: Whether or not there are completable errors
-    ///   that need to be retried.
+    /// - `has_completes`: Whether or not there are completable errors that need
+    ///   to be retried.
     #[inline]
     pub(crate) fn new(
         next_outbound: Option<Instant>,

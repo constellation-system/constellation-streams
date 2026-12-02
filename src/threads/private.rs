@@ -28,11 +28,11 @@
 //!
 //! The two [`PushMode`] implementations are:
 //!
-//! - [`PrivateDatagramPushMode`]: A [`PushStreamPrivate`]-based
-//!   implementation that sends single datagrams.
+//! - [`PrivateDatagramPushMode`]: A [`PushStreamPrivate`]-based implementation
+//!   that sends single datagrams.
 //!
-//! - [`PrivateLargeObjPushMode`]: A [`PushStreamPrivate`]-based
-//!   implementation that uses [`LargeObjProto`].
+//! - [`PrivateLargeObjPushMode`]: A [`PushStreamPrivate`]-based implementation
+//!   that uses [`LargeObjProto`].
 
 use std::collections::HashSet;
 use std::convert::Infallible;
@@ -137,8 +137,8 @@ struct IndefEntry<Msg> {
 ///
 /// - `Msg`: Type of messages.
 ///
-/// - `Stream`: Type of [`PushStream`](crate::stream::PushStream)s
-///   used to send messages.
+/// - `Stream`: Type of [`PushStream`](crate::stream::PushStream)s used to send
+///   messages.
 ///
 /// - `Ctx`: Type of contexts.
 pub struct PrivateDatagramPushMode<Msg, Stream, Ctx>

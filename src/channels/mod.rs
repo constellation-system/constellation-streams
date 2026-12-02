@@ -135,16 +135,15 @@ pub trait ChannelsID {
 /// of a variety of types of unreliable datagram channels.  The
 /// process goes as follows:
 ///
-///  1. A channel undergoes a setup step, which produces a "channel
-///     parameter". This is often a binding address.  Depending on the
-///     nature of the channel, multiple concrete parameters may result
-///     from the setup process.
+///  1. A channel undergoes a setup step, which produces a "channel parameter".
+///     This is often a binding address.  Depending on the nature of the
+///     channel, multiple concrete parameters may result from the setup process.
 ///
-///  2. Parameters are checked for compatibility with counterparty
-///     addresses using the [`ChannelParam`] trait.
+///  2. Parameters are checked for compatibility with counterparty addresses
+///     using the [`ChannelParam`] trait.
 ///
-///  3. A parameter and a compatible counterparty address are used to obtain
-///     an individual stream from the channel, which may involve some degree of
+///  3. A parameter and a compatible counterparty address are used to obtain an
+///     individual stream from the channel, which may involve some degree of
 ///     protocol negotiation.
 ///
 ///  4. An individual stream is returned, providing a connection over the given
@@ -324,8 +323,8 @@ pub trait ChannelsListen<Ctx>: Channels<Ctx> {
     ///
     /// 1. An [`Iterator`](ChannelsListen::StreamIter) of new incoming sessions.
     ///
-    /// 1. An [`Iterator`](ChannelsListen::EndpointIter) containing endpoints for
-    ///    existing sessions that have received new messages.
+    /// 1. An [`Iterator`](ChannelsListen::EndpointIter) containing endpoints
+    ///    for existing sessions that have received new messages.
     ///
     /// 1. If a refresh occurred, a [`Vec`] containing
     ///    [`ChannelID`](ChannelsID::ChannelID)s that have been refreshed.

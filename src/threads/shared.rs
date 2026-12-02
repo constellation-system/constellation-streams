@@ -26,11 +26,11 @@
 //!
 //! The two [`PushMode`] implementations are:
 //!
-//! - [`SharedDatagramPushMode`]: A [`PushStreamShared`]-based
-//!   implementation that sends single datagrams.
+//! - [`SharedDatagramPushMode`]: A [`PushStreamShared`]-based implementation
+//!   that sends single datagrams.
 //!
-//! - [`SharedLargeObjPushMode`]: A [`PushStreamShared`]-based
-//!   implementation that uses [`LargeObjProto`].
+//! - [`SharedLargeObjPushMode`]: A [`PushStreamShared`]-based implementation
+//!   that uses [`LargeObjProto`].
 
 use std::collections::HashSet;
 use std::convert::Infallible;
@@ -138,8 +138,8 @@ struct IndefEntry<Msg, PartyID> {
 ///
 /// - `Msg`: Type of messages.
 ///
-/// - `Stream`: Type of [`PushStream`](crate::stream::PushStream)s
-///   used to send messages.
+/// - `Stream`: Type of [`PushStream`](crate::stream::PushStream)s used to send
+///   messages.
 ///
 /// - `Ctx`: Type of contexts.
 pub struct SharedDatagramPushMode<Msg, Stream, Ctx>

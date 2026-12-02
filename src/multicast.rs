@@ -152,8 +152,8 @@ pub struct StreamMulticaster<
 ///
 /// # Type Parameters
 ///
-/// - `T`: Type of [`PullStream`](crate::stream::PullStream)
-///   [`Iterator`]s for the underlying streams.
+/// - `T`: Type of [`PullStream`](crate::stream::PullStream) [`Iterator`]s for
+///   the underlying streams.
 pub struct StreamMulticastPullStreams<T>
 where
     T: IntoIterator {

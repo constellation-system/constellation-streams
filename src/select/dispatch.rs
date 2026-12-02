@@ -178,7 +178,7 @@ pub enum DispatchSelectorCreateError<Epochs> {
     },
     /// Error occurred creating the `Epochs` instance.
     Epochs {
-    /// The error that occurred creating the `Epochs` instance.
+        /// The error that occurred creating the `Epochs` instance.
         err: Epochs
     }
 }
@@ -210,7 +210,7 @@ pub enum DispatchSelectorReportError<Report, StreamID> {
     },
     /// Error occurred refreshing the scheduler.
     Refresh {
-    /// The error that occurred refreshing the scheduler.
+        /// The error that occurred refreshing the scheduler.
         err: DispatchSelectorRefreshError<StreamID>
     },
     /// Mutex poisoned.

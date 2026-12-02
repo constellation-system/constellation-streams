@@ -16,6 +16,12 @@
 // License along with this program.  If not, see
 // <https://www.gnu.org/licenses/>.
 
+//! Type traits for manager threads.
+//!
+//! This module defines a number of type traits for dealing with the
+//! large number of type parameters and complex relationships among
+//! them that occur in the [`PushMode`]s and manager threads.
+
 use std::convert::Infallible;
 use std::fmt::Debug;
 use std::fmt::Display;
@@ -113,35 +119,63 @@ use crate::threads::private::PrivateLargeObjPushMode;
 use crate::threads::shared::SharedDatagramPushMode;
 use crate::threads::shared::SharedLargeObjPushMode;
 
+/// Type trait for [`PrivateLargeObjPushMode`].
 pub trait PrivateLargeObjPushModeTypes<Ctx> {
+    /// Type of [`Frags`] instance used for managing data fragments.
     type Frags: Frags;
+    /// Type of batch IDs.
     type BatchID: Clone + Debug + Display;
+    /// Type of hash values produced by
+    /// [`Hash`](PrivateLargeObjPushModeTypes::Hash).
     type HashID: Clone + Debug + Display + Hash + HashID + Eq;
+    /// Hash algorithm to use.
     type Hash: Clone + HashAlgo<HashID = Self::HashID>;
+    /// Type of completable errors in
+    /// [`AddError`](PrivateLargeObjPushModeTypes::AddError).
     type AddErrorCompletable: ScopedError;
+    /// Type of errors that can occur adding messages.
     type AddError: RecoverableError<Completable = Self::AddErrorCompletable>;
+    /// Type of completable errors in
+    /// [`CancelBatchError`](PrivateLargeObjPushModeTypes::CancelBatchError).
     type CancelBatchErrorCompletable: ScopedError;
+    /// Type of errors that can occur cancelling a batch.
     type CancelBatchError: RecoverableError<
         Completable = Self::CancelBatchErrorCompletable
     >;
+    /// Type of completable errors in
+    /// [`FinishBatchError`](PrivateLargeObjPushModeTypes::FinishBatchError).
     type FinishBatchErrorCompletable: ScopedError;
+    /// Type of errors that can occur finishing a batch.
     type FinishBatchError: RecoverableError<
         Completable = Self::FinishBatchErrorCompletable
     >;
+    /// Type of completable errors in
+    /// [`StartBatchError`](PrivateLargeObjPushModeTypes::StartBatchError).
     type StartBatchErrorCompletable: ScopedError;
+    /// Type of errors that can occur starting a batch.
     type StartBatchError: RecoverableError<
         Completable = Self::StartBatchErrorCompletable
     >;
+    /// Type of completable errors in
+    /// [`PushFragError`](PrivateLargeObjPushModeTypes::PushFragError).
     type PushFragErrorCompletable: ScopedError;
+    /// Type of errors that can occur pushing fragments.
     type PushFragError: RecoverableError<
         Completable = Self::PushFragErrorCompletable
     >;
+    /// Type of completable errors in
+    /// [`PushOfferError`](PrivateLargeObjPushModeTypes::PushOfferError).
     type PushOfferErrorCompletable: ScopedError;
+    /// Type of errors that can occur pushing offers.
     type PushOfferError: RecoverableError<
         Completable = Self::PushOfferErrorCompletable
     >;
+    /// Type of collections of [`PullStream`]s produced by
+    /// [`PushStreamPrivate`] operations.
     type PullStreams;
+    /// Type of stream flags used by [`PushStream`] operations.
     type StreamFlags: Default;
+    /// Type of [`PushStream`] instance used to send messages.
     type Stream: PushStreamReportBatchError<
             <Self::FinishBatchError as RecoverableError>::Permanent,
             Self::BatchID
@@ -174,39 +208,73 @@ pub trait PrivateLargeObjPushModeTypes<Ctx> {
         >;
 }
 
+/// Type trait for [`SharedLargeObjPushMode`].
 pub trait SharedLargeObjPushModeTypes<Ctx> {
+    /// Type of iterator over [PartyID](SharedLargeObjPushModeTypes::PartyID)s.
     type Parties: IntoIterator<Item = Self::PartyID>;
+    /// Type of [`Frags`] instance used for managing data fragments.
     type Frags: Frags;
+    /// Type of batch IDs.
     type BatchID: Clone + Debug + Display;
+    /// Type of counterparty IDs.
     type PartyID: Clone + Debug + Display + From<usize> + Eq + Hash + Ord;
+    /// Type of hash values produced by
+    /// [`Hash`](SharedLargeObjPushModeTypes::Hash).
     type HashID: Clone + Debug + Display + Hash + HashID + Eq;
+    /// Hash algorithm to use.
     type Hash: Clone + HashAlgo<HashID = Self::HashID>;
+    /// Type of completable errors in
+    /// [`AddError`](SharedLargeObjPushModeTypes::AddError).
     type AddErrorCompletable: ScopedError;
+    /// Type of errors that can occur adding messages.
     type AddError: RecoverableError<Completable = Self::AddErrorCompletable>;
+    /// Type of completable errors in
+    /// [`CancelBatchError`](SharedLargeObjPushModeTypes::CancelBatchError).
     type CancelBatchErrorCompletable: ScopedError;
+    /// Type of errors that can occur cancelling a batch.
     type CancelBatchError: RecoverableError<
         Completable = Self::CancelBatchErrorCompletable
     >;
+    /// Type of completable errors in
+    /// [`FinishBatchError`](SharedLargeObjPushModeTypes::FinishBatchError).
     type FinishBatchErrorCompletable: ScopedError;
+    /// Type of errors that can occur finishing a batch.
     type FinishBatchError: RecoverableError<
         Completable = Self::FinishBatchErrorCompletable
     >;
+    /// Type of completable errors in
+    /// [`StartBatchError`](SharedLargeObjPushModeTypes::StartBatchError).
     type StartBatchErrorCompletable: ScopedError;
+    /// Type of errors that can occur starting a batch.
     type StartBatchError: RecoverableError<
         Completable = Self::StartBatchErrorCompletable
     >;
+    /// Type of completable errors in
+    /// [`PushFragError`](SharedLargeObjPushModeTypes::PushFragError).
     type PushFragErrorCompletable: ScopedError;
+    /// Type of errors that can occur pushing fragments.
     type PushFragError: RecoverableError<
         Completable = Self::PushFragErrorCompletable
     >;
+    /// Type of completable errors in
+    /// [`PushOfferError`](SharedLargeObjPushModeTypes::PushOfferError).
     type PushOfferErrorCompletable: ScopedError;
+    /// Type of errors that can occur pushing offers.
     type PushOfferError: RecoverableError<
         Completable = Self::PushOfferErrorCompletable
     >;
+    /// Type of iterator over
+    /// [PartyID](SharedLargeObjPushModeTypes::PartyID)s used in
+    /// [`Indef`](RetryIndefResult::Indef).
     type IndefParties: IntoIterator<Item = Self::PartyID>;
+    /// Type of errors that can occur getting parties.
     type PartiesError: Debug + Display + ScopedError;
+    /// Type of collections of [`PullStream`]s produced by
+    /// [`PushStreamShared`] operations.
     type PullStreams;
+    /// Type of stream flags used by [`PushStream`] operations.
     type StreamFlags: Default;
+    /// Type of [`PushStream`] instance used to send messages.
     type Stream: PushStreamReportBatchError<
             <Self::FinishBatchError as RecoverableError>::Permanent,
             Self::BatchID
@@ -245,33 +313,54 @@ pub trait SharedLargeObjPushModeTypes<Ctx> {
         >;
 }
 
+/// Type trait for [`poll`](crate::threads::poll) threads.
 pub trait PollThreadTypes<Ctx>
 where
     Ctx: Send {
+    /// Type of addresses.
     type Addr: Clone + Debug + Display + Eq + Hash;
+    /// Type of channel parameters.
     type ChannelParam: Clone + Debug + Display + Eq + Hash;
+    /// Type of channel IDs.
     type ChannelID: Clone + Debug + Display + Eq + Hash;
+    /// Type of principals produced by [`MsgAuth`](PollThreadTypes::MsgAuth).
+    ///
+    /// This may differ from session principals.
     type MsgPrin: Clone + Display + Eq + Hash;
+    /// Type of principals produced by session authentication.
     type SessionPrin: Display + Send;
+    /// Type of authenticated low-level channels produced by session
+    /// authentication.
     type AuthNChan: Clone
         + AuthNed<Self::SessionPrin>
         + PullStream<Self::Wrapper, PullError = Self::PullError>;
+    /// Type of collections of [`PullStream`]s.
     type PullStreams: IntoIterator<
         Item = (
             StreamID<Self::Addr, Self::ChannelID, Self::ChannelParam>,
             Self::AuthNChan
         )
     >;
+    /// Type of errors that can occur receiving messages.
     type PullError: Debug + Display + ScopedError;
+    /// Type of retry information for refreshing streams.
     type RefreshRetry: RetryWhen;
+    /// Type of completable errors in
+    /// [`RefreshError`](PollThreadTypes::RefreshError).
     type RefreshCompletableError: ScopedError;
+    /// Type of permanent errors in
+    /// [`RefreshError`](PollThreadTypes::RefreshError).
     type RefreshPermanentError: Debug + Display + ScopedError;
+    /// Type of errors that can occur refreshing streams.
     type RefreshError: RecoverableError<
             Completable = Self::RefreshCompletableError,
             Permanent = Self::RefreshPermanentError
         >;
+    /// Type of configuration objects used for creating streams.
     type StreamConfig: Send;
+    /// Type of errors that can occur creating streams.
     type StreamCreateError: Debug + Display;
+    /// Type of [`PushStream`] instance used to send messages.
     type Stream: StreamRefresh<
             PollThreadCtx<Self::SessionPrin, Self::Chans, Ctx>,
             RefreshRetry = Self::RefreshRetry,
@@ -290,14 +379,30 @@ where
             Config = Self::StreamConfig,
             CreateError = Self::StreamCreateError
         >;
+    /// Type of inbound messages.
     type InMsg;
+    /// Type of authenticated inbound messages produced by
+    /// [`MsgAuth`](PollThreadTypes::MsgAuth).
     type AuthNMsg: AuthNed<Self::MsgPrin>;
+    /// Type of enveloped inbound messages consumed by
+    /// [`MsgAuth`](PollThreadTypes::MsgAuth).
     type Wrapper;
+    /// Type of outbound message mailboxes.
     type Msgs: Send;
+    /// Type of configuration object for creating
+    /// [`Chans`](PollThreadTypes::Chans).
     type ChansConfig: Send;
+    /// Type of errors that can occur creating
+    /// [`Chans`](PollThreadTypes::Chans).
     type ChansCreateError: Debug + Display;
+    /// Type of retry information for shutting down
+    /// [`Chans`](PollThreadTypes::Chans).
     type ChanShutdownRetry: RetryWhen;
+    /// Type of errors that can occur shutting down
+    /// [`Chans`](PollThreadTypes::Chans).
     type ChanShutdownError: Debug + Display;
+    /// Type of [`Channels`] instance used to manage low-level
+    /// channels.
     type Chans: for<'a> CreateWithParam<
             &'a mut ThreadInnerCtx<Ctx>,
             Config = Self::ChansConfig,
@@ -314,7 +419,10 @@ where
             StreamShutdownError = Self::ChanShutdownError,
             StreamShutdownRetry = Self::ChanShutdownRetry
         >;
+    /// Type of configuration objects for creating
+    /// [`MsgAuth`](PollThreadTypes::MsgAuth).
     type MsgAuthConfig: Send;
+    /// Type of message authenticator.
     type MsgAuth: Create<
             Config = Self::MsgAuthConfig,
             CreateError = Self::MsgAuthCreateError
@@ -326,13 +434,25 @@ where
             SessionPrin = Self::SessionPrin,
             Error = Self::MsgAuthError
         >;
+    /// Type of errors that can occur creating
+    /// [`MsgAuth`](PollThreadTypes::MsgAuth).
     type MsgAuthCreateError: Debug + Display;
+    /// Type of errors that can occur authenticating messages.
     type MsgAuthError: Debug + Display + ScopedError;
+    /// Type of errors that can occur receiving a message at the
+    /// application layer
     type RecvError: Debug + Display + ScopedError;
+    /// Type of [`AuthNMsgRecv`] used to receive messages at the
+    /// application layer.
     type Recv: AuthNMsgRecv<Self::MsgPrin, Self::AuthNMsg, RecvError = Self::RecvError>
         + Send;
+    /// Type of configuration objects for creating
+    /// [`Mode`](PollThreadTypes::Mode).
     type ModeConfig: Send;
+    /// Type of errors that can occur creating
+    /// [`Mode`](PollThreadTypes::Mode).
     type ModeCreateError: Debug + Display;
+    /// Type of [`PushMode`] instance used for sending messages.
     type Mode: PushMode<
             Self::Stream,
             Self::Msgs,
@@ -344,14 +464,28 @@ where
         >;
 }
 
+/// Base type trait for message and message authentication types for
+/// [`dispatch`](crate::threads::dispatch).
 pub trait DispatchInboundTypes {
+    /// Type of inbound messages.
     type InMsg;
+    /// Type of enveloped inbound messages consumed by
+    /// [`MsgAuth`](DispatchInboundTypes::MsgAuth).
     type Wrapper;
+    /// Type of outbound messages.
     type OutMsg;
+    /// Type of principals produced by session authentication.
     type SessionPrin: Clone + Display + Eq + Hash;
+    /// Type of principals produced by [`MsgAuth`](PollThreadTypes::MsgAuth).
+    ///
+    /// This may differ from session principals.
     type MsgPrin: Clone + Display + Eq + Hash;
+    /// Type of authenticated inbound messages produced by
+    /// [`MsgAuth`](PollThreadTypes::MsgAuth).
     type AuthNMsg: AuthNed<Self::MsgPrin>;
+    /// Type of errors that can occur authenticating messages.
     type MsgAuthError: Debug + Display + ScopedError;
+    /// Type of message authenticator.
     type MsgAuth: MsgAuthN<
             Self::InMsg,
             Self::Wrapper,
@@ -362,25 +496,38 @@ pub trait DispatchInboundTypes {
         >;
 }
 
+/// Type trait for [`dispatch`](crate::threads::dispatch).
 pub trait DispatchTypes<Ctx>: DispatchInboundTypes {
+    /// Type of addresses.
     type Addr: Clone + Debug + Display + Eq + Hash;
+    /// Type of channel parameters.
     type ChannelParam: Clone
         + Debug
         + Display
         + Eq
         + Hash
         + ChannelParam<Self::Addr>;
+    /// Type of channel IDs.
     type ChannelID: Clone + Debug + Display + Eq + Hash;
+    /// Type of errors that can occur receiving messages.
     type PullError: Debug + Display + ScopedError;
+    /// Type of retry information for refreshing streams.
     type RefreshRetry: RetryWhen;
+    /// Type of completable errors in
+    /// [`RefreshError`](PollThreadTypes::RefreshError).
     type RefreshCompletableError: ScopedError;
+    /// Type of permanent errors in
+    /// [`RefreshError`](PollThreadTypes::RefreshError).
     type RefreshPermanentError: Debug + Display + ScopedError;
+    /// Type of errors that can occur refreshing streams.
     type RefreshError: Debug
         + RecoverableError<
             Completable = Self::RefreshCompletableError,
             Permanent = Self::RefreshPermanentError
         >;
+    /// Type of errors that can occur reporting streams.
     type ReportStreamError: Debug + Display + ScopedError;
+    /// Type of [`PushStream`] instance used to send messages.
     type Stream: StreamRefresh<
             DispatchThreadCtx<Self::Chans, Ctx>,
             RefreshRetry = Self::RefreshRetry,
@@ -395,24 +542,46 @@ pub trait DispatchTypes<Ctx>: DispatchInboundTypes {
             StreamID<Self::Addr, Self::ChannelID, Self::ChannelParam>,
             ThreadInnerCtx<Ctx>
         > + PullStreamsOutput;
+    /// Type of outbound message mailboxes.
     type Msgs: Send;
+    /// Type of errors that can occur receiving a message at the
+    /// application layer
     type RecvError: Debug + Display + ScopedError;
+    /// Type of [`AuthNMsgRecv`] used to receive messages at the
+    /// application layer.
     type Recv: AuthNMsgRecv<Self::MsgPrin, Self::AuthNMsg, RecvError = Self::RecvError>;
+    /// Type of authenticated low-level channels produced by session
+    /// authentication.
     type AuthNChan: Clone
         + AuthNed<Self::SessionPrin>
         + PullStream<Self::Wrapper, PullError = Self::PullError>;
+    /// Type of configuration objects for creating
+    /// [`Mode`](PollThreadTypes::Mode).
     type ModeConfig: Clone + Send;
+    /// Type of errors that can occur creating
+    /// [`Mode`](PollThreadTypes::Mode).
     type ModeCreateError: Debug + Display;
+    /// Type of [`PushMode`] instance used for sending messages.
     type Mode: PushMode<Self::Stream, Self::Msgs, DispatchThreadCtx<Self::Chans, Ctx>>
         + for<'a> CreateWithParam<
             &'a Self::Stream,
             Config = Self::ModeConfig,
             CreateError = Self::ModeCreateError
         >;
+    /// Type of configuration object for creating
+    /// [`Chans`](PollThreadTypes::Chans).
     type ChansConfig: Send;
+    /// Type of errors that can occur creating
+    /// [`Chans`](PollThreadTypes::Chans).
     type ChansCreateError: Debug + Display;
+    /// Type of retry information for shutting down
+    /// [`Chans`](PollThreadTypes::Chans).
     type ChanShutdownRetry: RetryWhen;
+    /// Type of errors that can occur shutting down
+    /// [`Chans`](PollThreadTypes::Chans).
     type ChanShutdownError: Debug + Display;
+    /// Type of [`Channels`] instance used to manage low-level
+    /// channels.
     type Chans: for<'a> CreateWithParam<
             &'a mut ThreadInnerCtx<Ctx>,
             Config = Self::ChansConfig,
@@ -431,6 +600,24 @@ pub trait DispatchTypes<Ctx>: DispatchInboundTypes {
         >;
 }
 
+/// Helper for implementing [`PrivateLargeObjPushModeTypes`] for
+/// [`dispatch`](crate::threads::dispatch) threads that will use
+/// [`DispatchSelector`].
+///
+/// This type contains no information, and provides an implementation
+/// of [`PrivateLargeObjPushModeTypes`].  Its purpose is to reduce the
+/// burden of implementing [`PrivateLargeObjPushModeTypes`] to
+/// providing type parameters that satisfy the constraints.
+///
+/// # Type Parameters
+///
+/// - `Epochs`: ID generator for epochs.
+///
+/// - `H`: The [`HashAlgo`] to use.
+///
+/// - `Resolve`: The [`Addrs`] to use for resolution.
+///
+/// - `Ctx`: A context type that implements [`Channels`].
 #[derive(Debug)]
 pub struct DispatchLargeObjPushModeTypes<Epochs, H, Resolve, Ctx>
 where
@@ -469,6 +656,24 @@ where
     hash: PhantomData<H>
 }
 
+/// Helper for implementing [`PrivateLargeObjPushModeTypes`] for
+/// [`poll`](crate::threads::poll) threads that will use
+/// [`StreamSelector`].
+///
+/// This type contains no information, and provides an implementation
+/// of [`PrivateLargeObjPushModeTypes`].  Its purpose is to reduce the
+/// burden of implementing [`PrivateLargeObjPushModeTypes`] to
+/// providing type parameters that satisfy the constraints.
+///
+/// # Type Parameters
+///
+/// - `Epochs`: ID generator for epochs.
+///
+/// - `H`: The [`HashAlgo`] to use.
+///
+/// - `Resolve`: The [`Addrs`] instance to use for resolution.
+///
+/// - `Ctx`: A context type that implements [`Channels`].
 #[derive(Debug)]
 pub struct SelectorLargeObjPushModeTypes<Epochs, H, Resolve, Ctx>
 where
@@ -508,6 +713,26 @@ where
     hash: PhantomData<H>
 }
 
+/// Helper for implementing [`SharedLargeObjPushModeTypes`] for
+/// [`poll`](crate::threads::poll) threads that will use
+/// [`StreamMulticaster`].
+///
+/// This type contains no information, and provides an implementation
+/// of [`SharedLargeObjPushModeTypes`].  Its purpose is to reduce the
+/// burden of implementing [`SharedLargeObjPushModeTypes`] to
+/// providing type parameters that satisfy the constraints.
+///
+/// # Type Parameters
+///
+/// - `Party`: Type of counterparty IDs.
+///
+/// - `Epochs`: ID generator for epochs.
+///
+/// - `H`: The [`HashAlgo`] to use.
+///
+/// - `Resolve`: The [`Addrs`] instance to use for resolution.
+///
+/// - `Ctx`: A context type that implements [`Channels`].
 #[derive(Debug)]
 pub struct MulticastLargeObjPushModeTypes<Party, Epochs, H, Resolve, Ctx>
 where
@@ -563,6 +788,38 @@ where
     hash: PhantomData<H>
 }
 
+/// Helper for implementing [`PollThreadTypes`] for
+/// [`poll`](crate::threads::poll) threads that will use
+/// [`StreamMulticaster`] with datagram messages.
+///
+/// This type contains no information, and provides an implementation
+/// of [`PollThreadTypes`].  Its purpose is to reduce the burden of
+/// implementing [`PollThreadTypes`] to providing type parameters that
+/// satisfy the constraints.
+///
+/// # Type Parameters
+///
+/// - `InMsg`: Type of inbound messages.
+///
+/// - `OutMsg`: Type of outbound messages.
+///
+/// - `Wrapper`: Type of enveloped inbound messages consumed by `MsgAuth`.
+///
+/// - `MsgAuth`: Type of message authenticator.
+///
+/// - `Epochs`: ID generator for epochs.
+///
+/// - `Chans`: Type of [`Channels`] instance for managing low-level channels.
+///
+/// - `ChansConfig`: Type of configuration objects for creating `Chans`.
+///
+/// - `Resolve`: The [`Addrs`] instance to use to for resolution.
+///
+/// - `Msgs`: Type of [`PrivateMsgs`] instance for generating messages.
+///
+/// - `Recv`: Type of [`AuthNMsgRecv`] instance for receiving messages.
+///
+/// - `Ctx`: A context type that implements [`Channels`].
 #[derive(Debug)]
 pub struct DatagramSelectorPollTypes<
     InMsg,
@@ -644,6 +901,41 @@ pub struct DatagramSelectorPollTypes<
     ctx: PhantomData<Ctx>
 }
 
+/// Helper for implementing [`PollThreadTypes`] for
+/// [`poll`](crate::threads::poll) threads that will use
+/// [`StreamMulticaster`] with large object messages.
+///
+/// This type contains no information, and provides an implementation
+/// of [`PollThreadTypes`].  Its purpose is to reduce the burden of
+/// implementing [`PollThreadTypes`] to providing type parameters that
+/// satisfy the constraints.
+///
+/// # Type Parameters
+///
+/// - `InMsg`: Type of inbound messages.
+///
+/// - `OutMsg`: Type of outbound messages.
+///
+/// - `LargeObjWrapper`: Type of enveloped [`LargeObjProto`] messages consumed
+///   by `LargeObjMsgAuth`.
+///
+/// - `LargeObjMsgAuth`: Type of message authenticator used for
+///   [`LargeObjProto`] messages.  This is distinct from the application-layer
+///   message authenticator.
+///
+/// - `Epochs`: ID generator for epochs.
+///
+/// - `Chans`: Type of [`Channels`] instance for managing low-level channels.
+///
+/// - `ChansConfig`: Type of configuration objects for creating `Chans`.
+///
+/// - `ChansCreateError`: Type of errors that can occur creating `Chans`.
+///
+/// - `Resolve`: The [`Addrs`] instance to use to for resolution.
+///
+/// - `Types`: [`LargeObjProtoTypes`] instance for the large object protocol.
+///
+/// - `Ctx`: A context type that implements [`Channels`].
 #[derive(Debug)]
 pub struct LargeObjSelectorPollTypes<
     InMsg,
