@@ -790,7 +790,7 @@ where
 
 /// Helper for implementing [`PollThreadTypes`] for
 /// [`poll`](crate::threads::poll) threads that will use
-/// [`StreamMulticaster`] with datagram messages.
+/// [`StreamSelector`] with datagram messages.
 ///
 /// This type contains no information, and provides an implementation
 /// of [`PollThreadTypes`].  Its purpose is to reduce the burden of
@@ -812,6 +812,8 @@ where
 /// - `Chans`: Type of [`Channels`] instance for managing low-level channels.
 ///
 /// - `ChansConfig`: Type of configuration objects for creating `Chans`.
+///
+/// - `ChansCreateError`: Type of errors that can occur creating `Chans`.
 ///
 /// - `Resolve`: The [`Addrs`] instance to use to for resolution.
 ///
@@ -903,7 +905,7 @@ pub struct DatagramSelectorPollTypes<
 
 /// Helper for implementing [`PollThreadTypes`] for
 /// [`poll`](crate::threads::poll) threads that will use
-/// [`StreamMulticaster`] with large object messages.
+/// [`StreamSelector`] with large object messages.
 ///
 /// This type contains no information, and provides an implementation
 /// of [`PollThreadTypes`].  Its purpose is to reduce the burden of
@@ -1050,11 +1052,55 @@ pub struct LargeObjSelectorPollTypes<
     ctx: PhantomData<Ctx>
 }
 
+/// Helper for implementing [`DispatchTypes`] for
+/// [`poll`](crate::threads::poll) threads that will use
+/// [`DispatchSelector`] with datagram messages.
+///
+/// This type contains no information, and provides an implementation
+/// of [`DispatchTypes`].  Its purpose is to reduce the burden of
+/// implementing [`DispatchTypes`] to providing type parameters that
+/// satisfy the constraints.
+///
+/// # Type Parameters
+///
+/// - `InMsg`: Type of inbound messages.
+///
+/// - `OutMsg`: Type of outbound messages.
+///
+/// - `Wrapper`: Type of enveloped inbound messages consumed by `MsgAuth`.
+///
+/// - `MsgAuth`: Type of message authenticator.
+///
+/// - `Epochs`: ID generator for epochs.
+///
+/// - `Chans`: Type of [`Channels`] instance for managing low-level channels.
+///
+/// - `ChansConfig`: Type of configuration objects for creating `Chans`.
+///
+/// - `ChansCreateError`: Type of errors that can occur creating `Chans`.
+///
+/// - `Resolve`: The [`Addrs`] instance to use to for resolution.
+///
+/// - `Msgs`: Type of [`PrivateMsgs`] instance for generating messages.
+///
+/// - `Recv`: Type of [`AuthNMsgRecv`] instance for receiving messages.
+///
+/// - `Ctx`: A context type that implements [`Channels`].
 #[derive(Debug)]
-pub struct DatagramDispatchTypes<InMsg, OutMsg, Wrapper, MsgAuth,
-                                 Epochs, Chans, ChansConfig,
-                                 ChansCreateError, Resolve,
-                                 Msgs, Recv, Ctx>
+pub struct DatagramDispatchTypes<
+    InMsg,
+    OutMsg,
+    Wrapper,
+    MsgAuth,
+    Epochs,
+    Chans,
+    ChansConfig,
+    ChansCreateError,
+    Resolve,
+    Msgs,
+    Recv,
+    Ctx
+>
 where
     Epochs: Create + Iterator,
     Epochs::Config: Default,
@@ -1106,6 +1152,41 @@ where
     ctx: PhantomData<Ctx>,
 }
 
+/// Helper for implementing [`DispatchTypes`] for
+/// [`poll`](crate::threads::poll) threads that will use
+/// [`DispatchSelector`] with large object messages.
+///
+/// This type contains no information, and provides an implementation
+/// of [`DispatchTypes`].  Its purpose is to reduce the burden of
+/// implementing [`DispatchTypes`] to providing type parameters that
+/// satisfy the constraints.
+///
+/// # Type Parameters
+///
+/// - `InMsg`: Type of inbound messages.
+///
+/// - `OutMsg`: Type of outbound messages.
+///
+/// - `LargeObjWrapper`: Type of enveloped [`LargeObjProto`] messages consumed
+///   by `LargeObjMsgAuth`.
+///
+/// - `LargeObjMsgAuth`: Type of message authenticator used for
+///   [`LargeObjProto`] messages.  This is distinct from the application-layer
+///   message authenticator.
+///
+/// - `Epochs`: ID generator for epochs.
+///
+/// - `Chans`: Type of [`Channels`] instance for managing low-level channels.
+///
+/// - `ChansConfig`: Type of configuration objects for creating `Chans`.
+///
+/// - `ChansCreateError`: Type of errors that can occur creating `Chans`.
+///
+/// - `Resolve`: The [`Addrs`] instance to use to for resolution.
+///
+/// - `Types`: [`LargeObjProtoTypes`] instance for the large object protocol.
+///
+/// - `Ctx`: A context type that implements [`Channels`].
 #[derive(Debug)]
 pub struct LargeObjDispatchTypes<
     InMsg,
@@ -1195,6 +1276,38 @@ where
     ctx: PhantomData<Ctx>,
 }
 
+/// Helper for implementing [`PollThreadTypes`] for
+/// [`poll`](crate::threads::poll) threads that will use
+/// [`StreamMulticaster`] with datagram messages.
+///
+/// This type contains no information, and provides an implementation
+/// of [`PollThreadTypes`].  Its purpose is to reduce the burden of
+/// implementing [`PollThreadTypes`] to providing type parameters that
+/// satisfy the constraints.
+///
+/// # Type Parameters
+///
+/// - `InMsg`: Type of inbound messages.
+///
+/// - `OutMsg`: Type of outbound messages.
+///
+/// - `Wrapper`: Type of enveloped inbound messages consumed by `MsgAuth`.
+///
+/// - `MsgAuth`: Type of message authenticator.
+///
+/// - `Epochs`: ID generator for epochs.
+///
+/// - `Chans`: Type of [`Channels`] instance for managing low-level channels.
+///
+/// - `ChansConfig`: Type of configuration objects for creating `Chans`.
+///
+/// - `Resolve`: The [`Addrs`] instance to use to for resolution.
+///
+/// - `Msgs`: Type of [`PrivateMsgs`] instance for generating messages.
+///
+/// - `Recv`: Type of [`AuthNMsgRecv`] instance for receiving messages.
+///
+/// - `Ctx`: A context type that implements [`Channels`].
 #[derive(Debug)]
 pub struct DatagramMulticastPollTypes<
     InMsg,
@@ -1287,6 +1400,41 @@ pub struct DatagramMulticastPollTypes<
     ctx: PhantomData<Ctx>
 }
 
+/// Helper for implementing [`PollThreadTypes`] for
+/// [`poll`](crate::threads::poll) threads that will use
+/// [`StreamMulticaster`] with large object messages.
+///
+/// This type contains no information, and provides an implementation
+/// of [`PollThreadTypes`].  Its purpose is to reduce the burden of
+/// implementing [`PollThreadTypes`] to providing type parameters that
+/// satisfy the constraints.
+///
+/// # Type Parameters
+///
+/// - `InMsg`: Type of inbound messages.
+///
+/// - `OutMsg`: Type of outbound messages.
+///
+/// - `LargeObjWrapper`: Type of enveloped [`LargeObjProto`] messages consumed
+///   by `LargeObjMsgAuth`.
+///
+/// - `LargeObjMsgAuth`: Type of message authenticator used for
+///   [`LargeObjProto`] messages.  This is distinct from the application-layer
+///   message authenticator.
+///
+/// - `Epochs`: ID generator for epochs.
+///
+/// - `Chans`: Type of [`Channels`] instance for managing low-level channels.
+///
+/// - `ChansConfig`: Type of configuration objects for creating `Chans`.
+///
+/// - `ChansCreateError`: Type of errors that can occur creating `Chans`.
+///
+/// - `Resolve`: The [`Addrs`] instance to use to for resolution.
+///
+/// - `Types`: [`LargeObjProtoTypes`] instance for the large object protocol.
+///
+/// - `Ctx`: A context type that implements [`Channels`].
 #[derive(Debug)]
 pub struct LargeObjMulticastPollTypes<
     InMsg,
