@@ -16,6 +16,35 @@
 // License along with this program.  If not, see
 // <https://www.gnu.org/licenses/>.
 
+//! Manager thread for a dynamically dispatched set of counterparties.
+//!
+//! This module provides an [`mio`]-based thread implementation that
+//! manages sending and receiving messages with no fixed set of
+//! counterparties.  Sessions are maintained for each session
+//! princial, as determined by session authentication.  The first time
+//! an incoming stream is received for a given princpal, the
+//! [`Dispatch`] instance will be used to create a new
+//! application-level session.  This will set up a
+//! [`PushStream`](crate::stream::PushStream) and [`PushMode`]
+//! instance for sending messages, and a set of [`PullStream`]s for
+//! receiving them.  Subsequent streams for the same principal will be
+//! added to the existing application-level session.
+//!
+//! This thread has no notion of counterparties other than those that
+//! contact it.
+//!
+//! The interface with this thread consists of an [`Dispatch`]
+//! instance, which will set up an [`AuthNMsgRecv`] instance for
+//! receiving incoming messages, and a mailbox for outgoing messages
+//! for each new session.  In the case of a datagram-based
+//! [`PushMode`], the mailbox is
+//! a [`SharedMsgs`](constellation_common::net::SharedMsgs) or
+//! [`PrivateMsgs`](constellation_common::net::PrivateMsgs) that acts
+//! as a mailbox for outgoing messages.  In the case of a
+//! [`LargeObjProto`](crate::large_obj::LargeObjProto)-based
+//! [`PushMode`], this is a
+//! [`LargeObjMsgs`](crate::large_obj::LargeObjMsgs).  instance.
+
 use std::collections::BinaryHeap;
 use std::collections::HashMap;
 use std::collections::HashSet;
@@ -85,10 +114,10 @@ use crate::threads::types::DispatchTypes;
 ///
 /// # Type Parameters
 ///
-/// - `Ctx`: Type of context objects.
-///
-/// - `Types`: [DispatchInboundTypes] type trait defining the message and
+/// - `Types`: [`DispatchTypes`] type trait defining the message and
 ///   authentication types.
+///
+/// - `Ctx`: Type of context objects.
 pub trait Dispatch<Types, Ctx>
 where
     Types: DispatchTypes<Ctx> {
@@ -102,7 +131,7 @@ where
     /// principal.  It will typically set up data structures and a
     /// manager thread for that session.  The necessary components for
     /// setting up the stream-level communications are returned as a
-    /// [Dispatched].
+    /// [`Dispatched`].
     ///
     /// # Parameters
     ///
@@ -110,10 +139,10 @@ where
     ///
     /// - `prin`: The new session principal.
     ///
-    /// - `shutdown`: A [ShutdownFlag] that will be used to signal a shutdown.
+    /// - `shutdown`: A [`ShutdownFlag`] that will be used to signal a shutdown.
     ///
-    /// - `notify`: Notifier used to alert the dispatch thread to changes in
-    ///   outbound messages.
+    /// - `notify`: [`Notify`] handle used to alert the dispatch thread to
+    ///   changes in outbound messages.
     fn dispatch(
         &mut self,
         ctx: &mut DispatchThreadCtx<Types::Chans, Ctx>,
@@ -125,22 +154,16 @@ where
 
 /// Session handler for a specific principal.
 ///
-/// This is returned by implementations of [Dispatch] from
-/// [dispatch](Dispatch::dispatch) in response to a session with a new
+/// This is returned by implementations of [`Dispatch`] from
+/// [`dispatch`](Dispatch::dispatch) in response to a session with a new
 /// session principal.  It contains the information needed to complete
 /// setup of new sessions with this principal.
 ///
 /// # Type Parameters
 ///
-/// - `Types`: [DisptachInboundTypes] instance that defines most of the types.
+/// - `Types`: [`DispatchTypes`] instance that defines most of the types.
 ///
-/// - `OutMsg`: Type of outbound messages.
-///
-/// - `Stream`: Type of [PushStream]s used to send messages.
-///
-/// - `Msgs`: Type of outbound message box used to generate outbound messages.
-///
-/// - `Recv`: Type of [AuthNMsgRecv] used to send messages.
+/// - `Ctx`: Type of context objects.
 pub struct Dispatched<Types, Ctx>
 where
     Types: DispatchTypes<Ctx> {
@@ -152,7 +175,7 @@ where
     recv: Types::Recv,
     /// Outbound message box.
     msgs: Types::Msgs,
-    /// [PushStream] used to send messages.
+    /// [`PushStream`] used to send messages.
     stream: Types::Stream
 }
 
@@ -181,6 +204,14 @@ where
     pending: PushModeResult
 }
 
+/// Context type for dispatch threads.
+///
+/// # Type Parameters
+///
+/// - `Chans`: Type of [`Channels`] instance used for managing low-level
+///   channels.
+///
+/// - `Ctx`: Type of inner context.
 pub struct DispatchThreadCtx<Chans, Ctx>
 where
     Chans: Channels<ThreadInnerCtx<Ctx>> {
@@ -188,6 +219,20 @@ where
     channels: Chans
 }
 
+/// Launcher for dispatch threads.
+///
+/// Dispatch threads themselves have no externally-visible
+/// representation other than a [`JoinHandle`].  `DispatchThreadStarter`
+/// is used to set up a dispatch thread and obtain its [`Notify`] handle
+/// prior to [`start`](DispatchThreadStarter::start)ing it.
+///
+/// # Parameters
+///
+/// - `Types`: [`DispatchTypes`] type trait instance that defines most of the
+///   types.
+///
+/// - `Ctx`: Type of inner contexts.  This will be wrapped in a
+///   [`DispatchThreadCtx`].
 pub struct DispatchThreadStarter<Types, Ctx>
 where
     Types: 'static + DispatchTypes<Ctx>,
@@ -207,10 +252,10 @@ where
     // data structure.
     /// Current ID for creating DispatchedIDs
     curr_id: usize,
-    /// [DispatchedEntry]s, indexed by [DispatchID]s.
+    /// [`DispatchedEntry`]s, indexed by [`DispatchID`]s.
     dispatched: HashMap<DispatchedID, DispatchedEntry<Types, Ctx>>,
-    /// Map from principals to the [DispatchedID]s that index
-    /// [DispatchedEntry]s.
+    /// Map from principals to the [`DispatchedID`]s that index
+    /// [`DispatchedEntry`]s.
     parties: HashMap<Types::SessionPrin, DispatchedID>,
     stream_ids: HashMap<
         StreamID<Types::Addr, Types::ChannelID, Types::ChannelParam>,
@@ -232,26 +277,49 @@ where
     nevents: usize
 }
 
-/// Newtype to distinguish tokens associated with [DispatchEntry]s
+/// Newtype to distinguish tokens associated with [`DispatchedEntry`]s
 /// from regular tokens.
 #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
-pub struct DispatchedID(usize);
+struct DispatchedID(usize);
 
+/// Errors that can occur creating a [`DispatchThreadStarter`].
 #[derive(Debug)]
 pub enum DispatchThreadCreateError<Channels> {
-    Shutdown { err: MutexPoison },
-    Channels { err: Channels },
-    IO { err: Error }
+    /// A low-level I/O error occurred.
+    IO {
+        /// The low-level I/O error that occurred.
+        err: Error
+    },
+    /// An error occurred registering the thread's [`Notify`] handle
+    /// with a [`ShutdownFlag`].
+    Shutdown {
+        /// The error that occurred.
+        err: MutexPoison
+    },
+    /// An error occurred creating the [`Channels`] instance.
+    Channels {
+        /// The error that occurred creating the [`Channels`] instance.
+        err: Channels
+    }
 }
 
+/// Errors that can occur dispatching a new session.
 #[derive(Debug)]
 pub enum DispatchThreadDispatchError<Mode, Dispatch> {
-    Mode { err: Mode },
-    Dispatch { err: Dispatch }
+    /// An error occurred creating the [`PushMode`] instance.
+    Mode {
+        /// The error that occurred creating the [`PushMode`] instance.
+        err: Mode
+    },
+    /// An error occurred at the application dispatch level.
+    Dispatch {
+        /// The error that occurred at the application dispatch level.
+        err: Dispatch
+    }
 }
 
 #[derive(Debug)]
-pub enum DispatchThreadHandleMsgError<AuthN, Recv> {
+enum DispatchThreadHandleMsgError<AuthN, Recv> {
     AuthN { err: AuthN },
     Recv { err: Recv }
 }
@@ -263,7 +331,7 @@ enum RecvStreamError<Report, Shutdown> {
 }
 
 #[derive(Debug)]
-pub enum DispatchEntryRecvError<Pull, AuthN, Recv> {
+enum DispatchEntryRecvError<Pull, AuthN, Recv> {
     Pull {
         err: Pull
     },
@@ -273,7 +341,7 @@ pub enum DispatchEntryRecvError<Pull, AuthN, Recv> {
 }
 
 #[derive(Debug)]
-pub enum DispatchThreadRecvError<ID, Pull, AuthN, Recv> {
+enum DispatchThreadRecvError<ID, Pull, AuthN, Recv> {
     Ent {
         err: DispatchEntryRecvError<Pull, AuthN, Recv>
     },
@@ -294,16 +362,17 @@ where
     ///
     /// # Parameters
     ///
-    /// - `shutdown`: A [ShutdownFlag] used to signal any connected thread to
+    /// - `shutdown`: A [`ShutdownFlag`] used to signal any connected thread to
     ///   shut down.  The dispatch thread will set this when it shuts down.
     ///
-    /// - `stream`: The [PushStream] used to send messages.
+    /// - `stream`: The [`PushStream`](crate::stream::PushStream) used to send
+    ///   messages.
     ///
     /// - `msgs`: The message outbox used to generate messages to send.
     ///
-    /// - `authn`: The [MsgAuthN] used to authenticate incoming messages.
+    /// - `authn`: The [`MsgAuthN`] used to authenticate incoming messages.
     ///
-    /// - `recv`: The [AuthNMsgRecv] used to receive incoming messages.
+    /// - `recv`: The [`AuthNMsgRecv`] used to receive incoming messages.
     #[inline]
     pub fn new(
         shutdown: ShutdownFlag,
@@ -324,7 +393,7 @@ where
     /// Process one incoming message.
     ///
     /// This will perform message authentication, and if successful,
-    /// will deliver the message up to the [AuthNMsgRecv].
+    /// will deliver the message up to the [`AuthNMsgRecv`].
     ///
     /// # Parameters
     ///
@@ -410,7 +479,7 @@ where
 
     /// Shut down this `Dispatched`.
     ///
-    /// This will trigger the [ShutdownFlag] associated with this
+    /// This will trigger the [`ShutdownFlag`] associated with this
     /// `Dispatched`.
     #[inline]
     fn shutdown(&mut self) -> Result<(), WithMutexPoison<Error>> {
@@ -527,11 +596,13 @@ where
         }
     }
 
+    /// Get a reference to the inner context.
     #[inline]
     pub fn inner(&self) -> &Ctx {
         self.inner.inner()
     }
 
+    /// Get a mutable reference to the inner context.
     #[inline]
     pub fn inner_mut(&mut self) -> &mut Ctx {
         self.inner.inner_mut()
@@ -1231,6 +1302,19 @@ where
     Types: 'static + DispatchTypes<Ctx>,
     Ctx: 'static + Send
 {
+    /// Create a `DispatchThreadStarter`.
+    ///
+    /// # Parameters
+    ///
+    /// - `config`: The configuration object for the poll thread.
+    ///
+    /// - `ctx`: The context object.
+    ///
+    /// # Return Value
+    ///
+    /// Returns a pair consisting of the new `DispatchThreadStarter` and a
+    /// [`Notify`] for the new thread when it is
+    /// [`start`](DispatchThreadStarter::start)ed.
     pub fn create(
         config: DispatchThreadConfig<Types::ChansConfig, Types::ModeConfig>,
         ctx: Ctx
@@ -1250,6 +1334,20 @@ where
         Ok((starter, notify))
     }
 
+    /// Launch a dispatch thread.
+    ///
+    /// This will register the dispatch thread's [`Notify`] (the same
+    /// returned by [`create`](DispatchThreadStarter::create)) with
+    /// `shutdown`, then launch the thread.  The thread will then run
+    /// until [`ShutdownFlag`] is triggered, or it experiences a fatal
+    /// error.
+    ///
+    /// # Parameters
+    ///
+    /// - `dispatch`: The [`Dispatch`] instance for creating application-level
+    ///   sessions.
+    ///
+    /// - `shutdown`: The [`ShutdownFlag`] used to signal shutdown.
     pub fn start<Disp>(
         self,
         dispatcher: Disp,

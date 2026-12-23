@@ -16,6 +16,26 @@
 // License along with this program.  If not, see
 // <https://www.gnu.org/licenses/>.
 
+//! Manager thread for a fixed set of counterparties.
+//!
+//! This module provides an [`mio`]-based thread implementation that
+//! manages sending and receiving messages with a fixed set of
+//! counterparties.  It maintains a [`Channels`] instance for
+//! listening for incoming sessions and obtaining new low-level
+//! streams, a [`PushStream`](crate::stream::PushStream) and
+//! [`PushMode`] instance for sending messages, and a set of
+//! [`PullStream`]s for receiving messages.
+//!
+//! The interface with this thread consists of an [`AuthNMsgRecv`]
+//! instance for receiving incoming messages, and a mailbox for
+//! outgoing messages.  In the case of a datagram-based [`PushMode`],
+//! this is a [`SharedMsgs`](constellation_common::net::SharedMsgs) or
+//! [`PrivateMsgs`](constellation_common::net::PrivateMsgs) that acts
+//! as a mailbox for outgoing messages.  In the case of a
+//! [`LargeObjProto`](crate::large_obj::LargeObjProto)-based
+//! [`PushMode`], this is a
+//! [`LargeObjMsgs`](crate::large_obj::LargeObjMsgs).  instance.
+
 use std::collections::BinaryHeap;
 use std::collections::HashMap;
 use std::collections::HashSet;
@@ -72,6 +92,16 @@ use crate::threads::ThreadInnerCtx;
 use crate::threads::TokensCtx;
 use crate::threads::types::PollThreadTypes;
 
+/// Context type for poll threads.
+///
+/// # Type Parameters
+///
+/// - `Party`: Type of counterparty IDs.
+///
+/// - `Chans`: Type of [`Channels`] instance used for managing low-level
+///   channels.
+///
+/// - `Ctx`: Type of inner context.
 pub struct PollThreadCtx<Party, Chans, Ctx>
 where
     Chans: Channels<ThreadInnerCtx<Ctx>> {
@@ -80,6 +110,20 @@ where
     channels: Chans
 }
 
+/// Launcher for poll threads.
+///
+/// Poll threads themselves have no externally-visible representation
+/// other than a [`JoinHandle`].  `PollThreadStarter` is used to set
+/// up a poll thread and obtain its [`Notify`] handle prior to
+/// [`start`](PollThreadStarter::start)ing it.
+///
+/// # Parameters
+///
+/// - `Types`: [`PollThreadTypes`] type trait instance that defines most of the
+///   types.
+///
+/// - `Ctx`: Type of inner contexts.  This will be wrapped in a
+///   [`PollThreadCtx`].
 pub struct PollThreadStarter<Ctx, Types>
 where
     Types: 'static + PollThreadTypes<Ctx>,
@@ -127,23 +171,56 @@ where
     nevents: usize
 }
 
+/// Errors that can occur starting a poll thread.
 #[derive(Debug)]
 pub enum PollThreadStartError {
-    IO { err: Error },
-    Shutdown { err: MutexPoison }
+    /// A low-level I/O error occurred.
+    IO {
+        /// The low-level I/O error that occurred.
+        err: Error
+    },
+    /// An error occurred registering the thread's [`Notify`] handle
+    /// with a [`ShutdownFlag`].
+    Shutdown {
+        /// The error that occurred.
+        err: MutexPoison
+    }
 }
 
+/// Errors that can occur creating a [`PollThreadStarter`].
 #[derive(Debug)]
 pub enum PollThreadCreateError<Mode, Channels, Stream, AuthN> {
-    IO { err: Error },
-    Mode { err: Mode },
-    Channels { err: Channels },
-    Stream { err: Stream },
-    AuthN { err: AuthN }
+    /// A low-level I/O error occurred.
+    IO {
+        /// The low-level I/O error that occurred.
+        err: Error
+    },
+    /// An error occurred creating the [`PushMode`] instance.
+    Mode {
+        /// The error that occurred creating the [`PushMode`] instance.
+        err: Mode
+    },
+    /// An error occurred creating the [`Channels`] instance.
+    Channels {
+        /// The error that occurred creating the [`Channels`] instance.
+        err: Channels
+    },
+    /// An error occurred creating the
+    /// [`PushStream`](crate::stream::PushStream) instance.
+    Stream {
+        /// The error that occurred creating the
+        /// [`PushStream`](crate::stream::PushStream) instance.
+        err: Stream
+    },
+    /// An error occurred creating the message authenticator.
+    AuthN {
+        /// The error thaut occurred creating the message authenticator.
+        err: AuthN
+    }
 }
 
 #[derive(Debug)]
-pub enum PollThreadRecvError<Pull, AuthN, Recv> {
+enum PollThreadRecvError<Pull, AuthN, Recv> {
     Pull { err: Pull },
     AuthN { err: AuthN },
     Recv { err: Recv }
@@ -258,6 +335,16 @@ impl<Party, Chans, Ctx> PollThreadCtx<Party, Chans, Ctx>
 where
     Chans: Channels<ThreadInnerCtx<Ctx>>
 {
+    /// Create a `PollThreadCtx` from its components.
+    ///
+    /// # Parameters
+    ///
+    /// - `inner`: The inner context.
+    ///
+    /// - `channels`: The [`Channels`] instance.
+    ///
+    /// - `self_party`: The courterparty ID that refers to this node, if there
+    ///   is one.
     fn new(
         inner: ThreadInnerCtx<Ctx>,
         channels: Chans,
@@ -270,11 +357,13 @@ where
         }
     }
 
+    /// Get a reference to the inner context.
     #[inline]
     pub fn inner(&self) -> &Ctx {
         self.inner.inner()
     }
 
+    /// Get a mutable reference to the inner context.
     #[inline]
     pub fn inner_mut(&mut self) -> &mut Ctx {
         self.inner.inner_mut()
@@ -286,6 +375,22 @@ where
     Types: 'static + PollThreadTypes<Ctx>,
     Ctx: 'static + Send
 {
+    /// Create a `PollThreadStarter`.
+    ///
+    /// # Parameters
+    ///
+    /// - `config`: The configuration object for the poll thread.
+    ///
+    /// - `self_party`: The courterparty ID that refers to this node, if there
+    ///   is one.
+    ///
+    /// - `ctx`: The context object.
+    ///
+    /// # Return Value
+    ///
+    /// Returns a pair consisting of the new `PollThreadStarter` and a
+    /// [`Notify`] for the new thread when it is
+    /// [`start`](PollThreadStarter::start)ed.
     pub fn create(
         config: PollThreadConfig<
             Types::ChansConfig,
@@ -312,6 +417,21 @@ where
         Ok((starter, notify))
     }
 
+    /// Launch a poll thread.
+    ///
+    /// This will register the poll thread's [`Notify`] (the same
+    /// returned by [`create`](PollThreadStarter::create)) with
+    /// `shutdown`, then launch the thread.  The thread will then run
+    /// until [`ShutdownFlag`] is triggered, or it experiences a fatal
+    /// error.
+    ///
+    /// # Parameters
+    ///
+    /// - `recv`: The [`AuthNMsgRecv`] instance used to receive messages.
+    ///
+    /// - `msgs`: The mailbox used to generate outgoing messages.
+    ///
+    /// - `shutdown`: The [`ShutdownFlag`] used to signal shutdown.
     pub fn start(
         self,
         recv: Types::Recv,
