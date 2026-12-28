@@ -29,11 +29,9 @@ use constellation_common::error::CodecStreamError;
 use constellation_common::error::ErrorScope;
 use constellation_common::error::RecoverableError;
 use constellation_common::error::ScopedError;
-use constellation_common::util::LazyInitVec;
+use constellation_common::lazy::LazyInitVec;
 
 use crate::stream::CompoundBatchID;
-
-// XXX Possibly rename this and move it into common.
 
 /// Trait for errors that may contain specific information.
 pub trait ErrorReportInfo<Info> {
@@ -231,8 +229,6 @@ impl<Parties, Err> PartiesBatchError<Parties, Err> {
     pub fn take(self) -> (Parties, Err) {
         (self.parties, self.err)
     }
-
-    // XXX see if this is really necessary.
 
     /// Decompose this `PartiesBatchError` into just the parties.
     #[inline]

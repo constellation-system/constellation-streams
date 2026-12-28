@@ -47,13 +47,13 @@ use constellation_common::error::ErrorScope;
 use constellation_common::error::RecoverableError;
 use constellation_common::error::ScopedError;
 use constellation_common::hashid::HashID;
+use constellation_common::lazy::LazyInitVec;
 use constellation_common::retry::Retry;
 use constellation_common::retry::RetryIndefResult;
 use constellation_common::retry::RetryResult;
 use constellation_common::retry::RetryWhen;
 use constellation_common::retry::next_retry;
 use constellation_common::retry::next_retry_definite;
-use constellation_common::util::LazyInitVec;
 use log::debug;
 use log::error;
 use log::trace;
@@ -1437,7 +1437,6 @@ where
     > {
         match errs {
             // There were errors.
-            // XXX need to capture the indefinite retries here
             Some(errs) => Err(SelectionsError::Inner {
                 inner: ErrorSet::create(elems, errs)
             }),
@@ -3216,7 +3215,7 @@ where
         params: Vec<F::Param>,
         data: Vec<u8>
     ) -> Self {
-        // XXX this requires cloning the data for each frags instance.
+        // ISSUE 52: this requires cloning the data for each frags instance.
         let frags = params
             .into_iter()
             .map(|param| F::from_data(param, data.clone()))

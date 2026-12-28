@@ -16,7 +16,7 @@
 // License along with this program.  If not, see
 // <https://www.gnu.org/licenses/>.
 
-// XXX Get rid of transfer IDs.  Just do hashes.
+// ISSUE 48: Get rid of transfer IDs.  Just do hashes.
 
 //! Large-object transfer protocol.
 //!
@@ -41,6 +41,7 @@ use std::fmt::Formatter;
 use std::hash::Hash;
 use std::iter::once;
 use std::marker::PhantomData;
+use std::ops::Range;
 use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::RwLock;
@@ -65,13 +66,13 @@ use constellation_common::hashid::HashAlgo;
 use constellation_common::hashid::HashID;
 use constellation_common::net::PrivateMsgs;
 use constellation_common::net::SharedMsgs;
+use constellation_common::notify::Notify;
 use constellation_common::retry::Retry;
 use constellation_common::retry::RetryIndefResult;
 use constellation_common::retry::RetryResult;
 use constellation_common::retry::RetryWhen;
 use constellation_common::retry::next_retry;
 use constellation_common::retry::next_retry_definite;
-use constellation_common::sync::Notify;
 use log::debug;
 use log::error;
 use log::trace;
@@ -79,6 +80,7 @@ use log::trace;
 use crate::config::LargeObjProtoConfig;
 use crate::error::ErrorReportInfo;
 use crate::frags::Frags;
+use crate::frags::FragReqAck;
 use crate::frags::InboundFrags;
 use crate::frags::InboundRecvError;
 use crate::frags::OutboundDataError;
@@ -99,9 +101,6 @@ use crate::stream::PushStreamReportError;
 
 #[doc(hidden)]
 pub mod test;
-
-// XXX this may be an artifact of an old thread design.  It might be
-// possible to replace this with the basic SharedMsgs/PrivateMsgs trait.
 
 /// Trait for generating messages for [`LargeObjProto`].
 ///
@@ -430,7 +429,6 @@ where
     F: Frags {
     wrapper: PhantomData<Msg>,
     outbound: Arc<Mutex<LargeObjOutbound<H::HashID, F>>>,
-    // XXX Replace this with a map from parties to frags parameters
     param: Arc<RwLock<F::Param>>,
     encoder: Enc,
     hash: H
@@ -622,11 +620,6 @@ pub enum LargeObjRecvError<H, Auth, Decode, Upstream, Frags> {
         id: LargeObjID,
         /// The error that occurred receiving the protocol message.
         err: InboundRecvError
-    },
-    // XXX This doesn't s
-    FinishedPending {
-        hash: H,
-        id: LargeObjID
     },
     /// No entry was found for a given transfer.
     ///
@@ -902,19 +895,26 @@ where
         frags
             .offer_frag(nbytes)
             .map_err(|err| LargeObjDataError::Frags { err: err })?
-            .map_ok(|(offset, len, when)| match frags.data(offset, len) {
-                Ok(data) => Ok((
-                    LargeObjMsg::Offer {
-                        hash: hash,
-                        size: frags.nbytes() as u64,
-                        frag: LargeObjFrag {
-                            offset: offset as u64,
-                            data: data.to_vec()
-                        }
-                    },
-                    when
-                )),
-                Err(_) => Err(LargeObjDataError::OutOfBounds)
+            .map_ok(|(offset, len, when)| {
+                let range = Range {
+                    start: offset,
+                    end: offset + len
+                };
+
+                match frags.data(range) {
+                    Ok(data) => Ok((
+                        LargeObjMsg::Offer {
+                            hash: hash,
+                            size: frags.nbytes() as u64,
+                            frag: LargeObjFrag {
+                                offset: offset as u64,
+                                data: data.to_vec()
+                            }
+                        },
+                        when
+                    )),
+                    Err(_) => Err(LargeObjDataError::OutOfBounds)
+                }
             })
     }
 
@@ -976,7 +976,9 @@ where
         id: LargeObjID,
         nbytes: usize
     ) -> Result<RetryResult<Option<(Self, Instant)>>, LargeObjDataError> {
-        let mut buf = [(0, 0); 16];
+        let mut buf: [Range<usize>; 16] = std::array::from_fn(|_| Range {
+            start: 0, end: 0
+        });
 
         frags
             .data_frags(&mut buf, nbytes)
@@ -985,10 +987,10 @@ where
                 Some((nmsgs, when)) => {
                     let mut fragbuf = Vec::with_capacity(nmsgs);
 
-                    for (offset, len) in buf.iter().take(nmsgs) {
-                        match frags.data(*offset, *len) {
+                    for range in buf.iter().take(nmsgs) {
+                        match frags.data(range.clone()) {
                             Ok(data) => fragbuf.push(LargeObjFrag {
-                                offset: *offset as u64,
+                                offset: range.start as u64,
                                 data: data.to_vec()
                             }),
                             Err(_) => {
@@ -1023,20 +1025,19 @@ where
         reqs: I
     ) -> Self
     where
-        I: Iterator<Item = (bool, usize, usize)> {
+        I: Iterator<Item = FragReqAck> {
         let reqs = reqs
-            .map(|(need, offset, len)| {
-                if need {
+            .map(|reqack| match reqack {
+                FragReqAck::Req { range } =>
                     LargeObjFragReq::Need(LargeObjFragRef {
-                        offset: offset as u64,
-                        len: len as u64
-                    })
-                } else {
+                        offset: range.start as u64,
+                        len: (range.end - range.start) as u64
+                    }),
+                FragReqAck::Ack { range } =>
                     LargeObjFragReq::Ack(LargeObjFragRef {
-                        offset: offset as u64,
-                        len: len as u64
+                        offset: range.start as u64,
+                        len: (range.end - range.start) as u64
                     })
-                }
             })
             .collect();
 
@@ -1147,7 +1148,10 @@ where
                         msgs.push((vec![party_id], vec![msg]));
                     }
                     InboundFragsState::Active { frags, .. } => {
-                        let mut buf = [(false, 0, 0); 16];
+                        let mut buf: [FragReqAck; 16] =
+                            std::array::from_fn(|_| FragReqAck::Req {
+                                range: Range { start: 0, end: 0 }
+                            });
 
                         trace!(target: "large-obj-proto",
                                "generating requests message");
@@ -1308,7 +1312,10 @@ where
                     msgs.push(msg);
                 }
                 InboundFragsState::Active { frags, .. } => {
-                    let mut buf = [(false, 0, 0); 16];
+                    let mut buf: [FragReqAck; 16] =
+                        std::array::from_fn(|_| FragReqAck::Req {
+                            range: Range { start: 0, end: 0 }
+                        });
 
                     match frags.reqs_acks(&mut buf[..], &self.retry) {
                         RetryResult::Success((n, retry)) => {
@@ -2015,7 +2022,7 @@ where
             Ok(outbound) => outbound,
             Err(err) => return (Err(err), None)
         };
-        // XXX use a better data structure here.
+        // ISSUE 49: Use a better data structure here.
         let mut ents: Vec<(&Types::HashID, &mut SendEntry<F>)> =
             outbound.objs.iter_mut().collect();
 
@@ -2531,7 +2538,7 @@ where
 
                         frags.is_finished()
                     }
-                    // XXX Possibly rate-limit the resending of finished.
+                    // ISSUE 50: Possibly rate-limit the resending of finished.
                     InboundFragsState::Finished { send, .. } => {
                         // This is ok, it can happen due to delayed
                         // messages.
@@ -2730,7 +2737,7 @@ where
 
                         frags.is_finished()
                     }
-                    // XXX Possibly rate-limit the resending of finished.
+                    // ISSUE 50: Possibly rate-limit the resending of finished.
                     InboundFragsState::Finished { send, .. } => {
                         trace!(target: "large-obj-proto",
                                "redunant frags message for ID {} ({}),
@@ -3213,7 +3220,6 @@ where
             LargeObjRecvError::Collision |
             LargeObjRecvError::MutexPoison |
             LargeObjRecvError::NoID => ErrorScope::Unrecoverable,
-            LargeObjRecvError::FinishedPending { .. } |
             LargeObjRecvError::InboundRecv { .. } |
             LargeObjRecvError::Decode { .. } |
             LargeObjRecvError::Auth { .. } |
@@ -3456,14 +3462,6 @@ where
             LargeObjRecvError::Upstream { err } => err.fmt(f),
             LargeObjRecvError::Decode { err } => err.fmt(f),
             LargeObjRecvError::Auth { err } => err.fmt(f),
-            LargeObjRecvError::FinishedPending { hash, id } => write!(
-                f,
-                concat!(
-                    "received finished for ID {} ({}), ",
-                    "but transfer is still pending"
-                ),
-                id, hash
-            ),
             LargeObjRecvError::OutboundRecv { hash, id, err } => {
                 write!(f, "error receiving for ID {} ({}): {}", id, hash, err)
             }
@@ -4111,7 +4109,7 @@ fn test_offer_complete() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let notify = Notify::new(Arc::new(waker));
+    let notify = Notify::new(waker);
     let mut sender: LargeObjProto<
         _,
         _,
@@ -4134,7 +4132,7 @@ fn test_offer_complete() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let notify = Notify::new(Arc::new(waker));
+    let notify = Notify::new(waker);
     let mut receiver: LargeObjProto<
         _,
         _,
@@ -4220,7 +4218,7 @@ fn test_offer_complete_repeat() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let notify = Notify::new(Arc::new(waker));
+    let notify = Notify::new(waker);
     let mut sender: LargeObjProto<
         _,
         _,
@@ -4243,7 +4241,7 @@ fn test_offer_complete_repeat() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let notify = Notify::new(Arc::new(waker));
+    let notify = Notify::new(waker);
     let mut receiver: LargeObjProto<
         _,
         _,
@@ -4349,7 +4347,7 @@ fn test_offer_complete_repeat_multi_finish() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let notify = Notify::new(Arc::new(waker));
+    let notify = Notify::new(waker);
     let mut sender: LargeObjProto<
         _,
         _,
@@ -4373,7 +4371,7 @@ fn test_offer_complete_repeat_multi_finish() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let notify = Notify::new(Arc::new(waker));
+    let notify = Notify::new(waker);
     let mut receiver: LargeObjProto<
         _,
         _,
@@ -4492,7 +4490,7 @@ fn test_long_offer_complete_repeat() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let notify = Notify::new(Arc::new(waker));
+    let notify = Notify::new(waker);
     let mut sender: LargeObjProto<
         _,
         _,
@@ -4515,7 +4513,7 @@ fn test_long_offer_complete_repeat() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let notify = Notify::new(Arc::new(waker));
+    let notify = Notify::new(waker);
     let mut receiver: LargeObjProto<
         _,
         _,
@@ -4621,7 +4619,7 @@ fn test_offer_req_obj_frag_complete() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let notify = Notify::new(Arc::new(waker));
+    let notify = Notify::new(waker);
     let mut sender: LargeObjProto<
         _,
         _,
@@ -4645,7 +4643,7 @@ fn test_offer_req_obj_frag_complete() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let notify = Notify::new(Arc::new(waker));
+    let notify = Notify::new(waker);
     let mut receiver: LargeObjProto<
         _,
         _,
@@ -4772,7 +4770,7 @@ fn test_offer_req_obj_offer_complete() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let notify = Notify::new(Arc::new(waker));
+    let notify = Notify::new(waker);
     let mut sender: LargeObjProto<
         _,
         _,
@@ -4796,7 +4794,7 @@ fn test_offer_req_obj_offer_complete() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let notify = Notify::new(Arc::new(waker));
+    let notify = Notify::new(waker);
     let mut receiver: LargeObjProto<
         _,
         _,
@@ -4915,7 +4913,7 @@ fn test_offer_req_frag_complete_repeat() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let notify = Notify::new(Arc::new(waker));
+    let notify = Notify::new(waker);
     let mut sender: LargeObjProto<
         _,
         _,
@@ -4939,7 +4937,7 @@ fn test_offer_req_frag_complete_repeat() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let notify = Notify::new(Arc::new(waker));
+    let notify = Notify::new(waker);
     let mut receiver: LargeObjProto<
         _,
         _,
@@ -5112,7 +5110,7 @@ fn test_offer_req_obj_frag_req_complete() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let notify = Notify::new(Arc::new(waker));
+    let notify = Notify::new(waker);
     let mut sender: LargeObjProto<
         _,
         _,
@@ -5136,7 +5134,7 @@ fn test_offer_req_obj_frag_req_complete() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let notify = Notify::new(Arc::new(waker));
+    let notify = Notify::new(waker);
     let mut receiver: LargeObjProto<
         _,
         _,

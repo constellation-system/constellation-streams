@@ -1661,7 +1661,7 @@ pub trait LargeObjStream<Ctx>: PullStreamsOutput {
     type PushFragRetry: RetryWhen + Clone + Debug;
     /// Type of outbound fragment structures.
     type Frags: Frags;
-    // XXX This needs to be merged with PushStreamPartyID.
+    // ISSUE 57: This needs to be merged with PushStreamPartyID.
     /// Type of sets of counterparties.
     type Parties;
 

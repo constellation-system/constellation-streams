@@ -29,6 +29,7 @@ use std::fmt::Error;
 use std::fmt::Formatter;
 use std::iter::FusedIterator;
 use std::time::Instant;
+use std::ops::Range;
 
 use constellation_common::error::ErrorScope;
 use constellation_common::error::ScopedError;
@@ -134,6 +135,21 @@ struct FragsBytesIter<'a> {
     retry: Retry,
     nbytes: usize,
     idx: usize
+}
+
+/// Request or Acknowledgement for a fragment.
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+pub enum FragReqAck {
+    /// A request.
+    Req {
+        /// Range for the fragment.
+        range: Range<usize>
+    },
+    /// An acknowledgement.
+    Ack {
+        /// Range for the fragment.
+        range: Range<usize>
+    }
 }
 
 /// Errors that can occur recieving data for an [`InboundFrags`].
@@ -260,8 +276,7 @@ impl InboundFrags {
     /// - `retry`: The [`Retry`] configuration for acknowledgements.
     pub fn reqs_acks(
         &mut self,
-        // XXX make this not be tuples
-        buf: &mut [(bool, usize, usize)],
+        buf: &mut [FragReqAck],
         retry: &Retry
     ) -> RetryResult<(usize, Option<Instant>)> {
         let mut curr = 0;
@@ -272,7 +287,11 @@ impl InboundFrags {
             curr < buf.len()
         {
             // Generate an ack for the gap at the end.
-            buf[curr] = (false, self.curr, self.data.len() - self.curr);
+            let range = Range {
+                start: self.curr,
+                end: self.data.len()
+            };
+            buf[curr] = FragReqAck::Req { range: range };
             curr += 1;
 
             0
@@ -286,8 +305,12 @@ impl InboundFrags {
                     (RetryResult::Success(retry), offset, len) => {
                         if self.curr < offset {
                             let gap = offset - self.curr;
+                            let range = Range {
+                                start: self.curr,
+                                end: self.curr + gap
+                            };
 
-                            buf[curr] = (false, self.curr, gap);
+                            buf[curr] = FragReqAck::Req { range: range };
                             self.curr = offset;
                             curr += 1;
 
@@ -300,7 +323,11 @@ impl InboundFrags {
                             self.when.map_or(retry, |when| when.max(retry))
                         );
 
-                        buf[curr] = (true, offset, len);
+                        let range = Range {
+                            start: offset,
+                            end: offset + len
+                        };
+                        buf[curr] = FragReqAck::Ack { range: range };
                         self.curr = offset + len;
                         curr += 1;
                     }
@@ -311,8 +338,12 @@ impl InboundFrags {
 
                         if self.curr < offset {
                             let gap = offset - self.curr;
+                            let range = Range {
+                                start: self.curr,
+                                end: self.curr + gap
+                            };
 
-                            buf[curr] = (false, self.curr, gap);
+                            buf[curr] = FragReqAck::Req { range: range };
                             self.curr = offset + len;
                             curr += 1;
                         }
@@ -329,7 +360,11 @@ impl InboundFrags {
             curr < buf.len()
         {
             // Generate an ack for the gap at the end.
-            buf[curr] = (false, self.curr, self.data.len() - self.curr);
+            let range = Range {
+                start: self.curr,
+                end: self.data.len()
+            };
+            buf[curr] = FragReqAck::Req { range: range };
             curr += 1;
 
             0
@@ -362,7 +397,7 @@ impl Frags for OutboundFrags {
         param: Retry,
         data: Vec<u8>
     ) -> Self {
-        // XXX Use a size hint here, get it from len / frag len.
+        // ISSUE 54: Use a size hint here, get it from len / frag len.
         let frags = InnerFrags::full(data.len());
 
         OutboundFrags {
@@ -447,19 +482,14 @@ impl OutboundFrags {
     ///
     /// # Parameters
     ///
-    /// - `offset`: The offset of the data.
-    ///
-    /// - `len`: The size of the data.
+    /// - `range`: The range of the data fragment.
     #[inline]
     pub fn data(
         &self,
-        offset: usize,
-        len: usize
+        range: Range<usize>
     ) -> Result<&'_ [u8], usize> {
-        let data_end = offset + len;
-
-        if data_end <= self.data.len() {
-            Ok(&self.data[offset..data_end])
+        if range.end <= self.data.len() {
+            Ok(&self.data[range])
         } else {
             Err(self.data.len())
         }
@@ -577,13 +607,12 @@ impl OutboundFrags {
     ///
     /// # Parameters
     ///
-    /// - `buf`: Buffer of `(offset,length)` tuples to send.
+    /// - `buf`: Buffer of [`Range`]s.
     ///
     /// - `max_bytes`: Maximum number of bytes for which to generate an offer.
     pub fn data_frags(
         &mut self,
-        // XXX make this not a tuple
-        buf: &mut [(usize, usize)],
+        buf: &mut [Range<usize>],
         max_bytes: usize
     ) -> Result<RetryResult<Option<(usize, Instant)>>, OutboundDataError> {
         let mut curr = 0;
@@ -606,7 +635,10 @@ impl OutboundFrags {
                     when = Some(retry);
 
                     if curr < buf.len() {
-                        buf[curr] = (offset, len);
+                        buf[curr] = Range {
+                            start: offset,
+                            end: offset + len
+                        };
                         self.curr = offset + len;
                         curr += 1;
                     } else {

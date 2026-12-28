@@ -43,7 +43,6 @@ use std::fmt::Debug;
 use std::fmt::Display;
 use std::fmt::Formatter;
 use std::io::Error;
-use std::sync::Arc;
 use std::thread::Builder;
 use std::thread::JoinHandle;
 use std::time::Instant;
@@ -62,7 +61,7 @@ use constellation_common::retry::RetryResult;
 use constellation_common::retry::RetryWhen;
 use constellation_common::retry::next_retry;
 use constellation_common::shutdown::ShutdownFlag;
-use constellation_common::sync::Notify;
+use constellation_common::notify::Notify;
 use log::debug;
 use log::error;
 use log::info;
@@ -404,7 +403,6 @@ where
         let mut ctx = ThreadInnerCtx::new(ctx)?;
         let token = ctx.token();
         let waker = Waker::new(ctx.registry(), token)?;
-        let waker = Arc::new(waker);
         let notify = Notify::new(waker);
         let starter = PollThreadStarter {
             config: config,
@@ -1743,6 +1741,8 @@ impl Display for PollThreadStartError {
     }
 }
 
+#[cfg(test)]
+use std::sync::Arc;
 #[cfg(test)]
 use std::time::Duration;
 
