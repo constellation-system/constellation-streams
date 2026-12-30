@@ -220,17 +220,19 @@ fn test_reqs_exact() {
 
     let retry = Retry::default();
     let mut frags = InboundFrags::new(16);
-    let mut buf: [FragReqAck; 1] =
-        std::array::from_fn(|_| FragReqAck::Req {
-            range: Range { start: 0, end: 0 }
-        });
+    let mut buf: [FragReqAck; 1] = std::array::from_fn(|_| FragReqAck::Req {
+        range: Range { start: 0, end: 0 }
+    });
 
     let first = frags.reqs_acks(&mut buf, &retry);
 
     assert!(matches![first, RetryResult::Success((1, _))]);
-    assert_eq!(&buf[0], &FragReqAck::Ack {
-        range: Range { start: 0, end: 16 }
-    });
+    assert_eq!(
+        &buf[0],
+        &FragReqAck::Ack {
+            range: Range { start: 0, end: 16 }
+        }
+    );
 }
 
 #[test]
@@ -239,22 +241,27 @@ fn test_reqs_exact_recv_first() {
 
     let retry = Retry::default();
     let mut frags = InboundFrags::new(16);
-    let mut buf: [FragReqAck; 2] =
-        std::array::from_fn(|_| FragReqAck::Req {
-            range: Range { start: 0, end: 0 }
-        });
+    let mut buf: [FragReqAck; 2] = std::array::from_fn(|_| FragReqAck::Req {
+        range: Range { start: 0, end: 0 }
+    });
 
     frags.recv(0, &[0; 8]).expect("expected success");
 
     let first = frags.reqs_acks(&mut buf, &retry);
 
     assert!(matches![first, RetryResult::Success((2, _))]);
-    assert_eq!(&buf[0], &FragReqAck::Req {
-        range: Range { start: 0, end: 8 }
-    });
-    assert_eq!(&buf[1], &FragReqAck::Ack {
-        range: Range { start: 8, end: 16 }
-    });
+    assert_eq!(
+        &buf[0],
+        &FragReqAck::Req {
+            range: Range { start: 0, end: 8 }
+        }
+    );
+    assert_eq!(
+        &buf[1],
+        &FragReqAck::Ack {
+            range: Range { start: 8, end: 16 }
+        }
+    );
 }
 
 #[test]
@@ -263,22 +270,27 @@ fn test_reqs_exact_recv_second() {
 
     let retry = Retry::default();
     let mut frags = InboundFrags::new(16);
-    let mut buf: [FragReqAck; 2] =
-        std::array::from_fn(|_| FragReqAck::Req {
-            range: Range { start: 0, end: 0 }
-        });
+    let mut buf: [FragReqAck; 2] = std::array::from_fn(|_| FragReqAck::Req {
+        range: Range { start: 0, end: 0 }
+    });
 
     frags.recv(8, &[0; 8]).expect("expected success");
 
     let first = frags.reqs_acks(&mut buf, &retry);
 
     assert!(matches![first, RetryResult::Success((2, _))]);
-    assert_eq!(&buf[0], &FragReqAck::Ack {
-        range: Range { start: 0, end: 8 }
-    });
-    assert_eq!(&buf[1], &FragReqAck::Req {
-        range: Range { start: 8, end: 16 }
-    });
+    assert_eq!(
+        &buf[0],
+        &FragReqAck::Ack {
+            range: Range { start: 0, end: 8 }
+        }
+    );
+    assert_eq!(
+        &buf[1],
+        &FragReqAck::Req {
+            range: Range { start: 8, end: 16 }
+        }
+    );
 }
 
 #[test]
@@ -287,24 +299,29 @@ fn test_reqs_exact_recv_cont() {
 
     let retry = Retry::default();
     let mut frags = InboundFrags::new(16);
-    let mut buf: [FragReqAck; 1] =
-        std::array::from_fn(|_| FragReqAck::Req {
-            range: Range { start: 0, end: 0 }
-        });
+    let mut buf: [FragReqAck; 1] = std::array::from_fn(|_| FragReqAck::Req {
+        range: Range { start: 0, end: 0 }
+    });
 
     frags.recv(8, &[0; 8]).expect("expected success");
 
     let first = frags.reqs_acks(&mut buf, &retry);
 
     assert!(matches![first, RetryResult::Success((1, _))]);
-    assert_eq!(&buf[0], &FragReqAck::Ack {
-        range: Range { start: 0, end: 8 }
-    });
+    assert_eq!(
+        &buf[0],
+        &FragReqAck::Ack {
+            range: Range { start: 0, end: 8 }
+        }
+    );
 
     let second = frags.reqs_acks(&mut buf, &retry);
 
     assert!(matches![second, RetryResult::Success((1, _))]);
-    assert_eq!(&buf[0], &FragReqAck::Req {
-        range: Range { start: 8, end: 16 }
-    });
+    assert_eq!(
+        &buf[0],
+        &FragReqAck::Req {
+            range: Range { start: 8, end: 16 }
+        }
+    );
 }

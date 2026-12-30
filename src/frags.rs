@@ -28,8 +28,8 @@ use std::fmt::Display;
 use std::fmt::Error;
 use std::fmt::Formatter;
 use std::iter::FusedIterator;
-use std::time::Instant;
 use std::ops::Range;
+use std::time::Instant;
 
 use constellation_common::error::ErrorScope;
 use constellation_common::error::ScopedError;

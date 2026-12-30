@@ -79,8 +79,8 @@ use log::trace;
 
 use crate::config::LargeObjProtoConfig;
 use crate::error::ErrorReportInfo;
-use crate::frags::Frags;
 use crate::frags::FragReqAck;
+use crate::frags::Frags;
 use crate::frags::InboundFrags;
 use crate::frags::InboundRecvError;
 use crate::frags::OutboundDataError;
@@ -976,9 +976,8 @@ where
         id: LargeObjID,
         nbytes: usize
     ) -> Result<RetryResult<Option<(Self, Instant)>>, LargeObjDataError> {
-        let mut buf: [Range<usize>; 16] = std::array::from_fn(|_| Range {
-            start: 0, end: 0
-        });
+        let mut buf: [Range<usize>; 16] =
+            std::array::from_fn(|_| Range { start: 0, end: 0 });
 
         frags
             .data_frags(&mut buf, nbytes)
@@ -1028,16 +1027,18 @@ where
         I: Iterator<Item = FragReqAck> {
         let reqs = reqs
             .map(|reqack| match reqack {
-                FragReqAck::Req { range } =>
+                FragReqAck::Req { range } => {
                     LargeObjFragReq::Need(LargeObjFragRef {
                         offset: range.start as u64,
                         len: (range.end - range.start) as u64
-                    }),
-                FragReqAck::Ack { range } =>
+                    })
+                }
+                FragReqAck::Ack { range } => {
                     LargeObjFragReq::Ack(LargeObjFragRef {
                         offset: range.start as u64,
                         len: (range.end - range.start) as u64
                     })
+                }
             })
             .collect();
 
