@@ -50,6 +50,7 @@ use constellation_common::error::ErrorScope;
 use constellation_common::error::RecoverableError;
 use constellation_common::error::ScopedError;
 use constellation_common::hashid::HashID;
+use constellation_common::lazy::LazyInitVec;
 use constellation_common::retry::Retry;
 use constellation_common::retry::RetryIndefResult;
 use constellation_common::retry::RetryResult;
@@ -63,7 +64,6 @@ use constellation_common::sched::RefreshError;
 use constellation_common::sched::ReportError;
 use constellation_common::sched::Scheduler;
 use constellation_common::sched::SelectError;
-use constellation_common::util::LazyInitVec;
 use log::debug;
 use log::error;
 use log::trace;
@@ -880,7 +880,7 @@ where
         self.sched.success_id(id)
     }
 
-    // XXX Need to clear out streams that have failed with an error
+    // ISSUE 51: Need to clear out streams that have failed with an error
     // indicating the stream is no longer viable.
 
     /// Report a success for a given stream.
@@ -1494,8 +1494,6 @@ where
         }
     }
 
-    // XXX get rid of these.
-
     /// Report a success for a given stream.
     #[inline]
     pub fn success(
@@ -1617,8 +1615,9 @@ where
                    "selected stream {}",
                    id);
 
-            // XXX implement a more targeted refresh.
-            // XXX what should we do with this time?
+            // ISSUE 58: Implement a more targeted refresh.
+
+            // The time here has already been recorded.
             let _ = if refresh.is_some() {
                 let now = Instant::now();
 
@@ -2682,9 +2681,6 @@ where
                     )
                 };
 
-                // XXX this indicates a less than ideal API, we
-                // should not be ignoring streams reported from the
-                // next layer down.
                 match selected.select(ctx, &mut selections.inner, parties).0 {
                     Ok(RetryIndefResult::Success(ids)) => {
                         (Ok(RetryIndefResult::Success(ids)), streams)
@@ -2777,9 +2773,6 @@ where
                     .dense_id_stream(&selected)
                     .map_err(|err| SelectorBatchError::Stream { err: err })
                 {
-                    // XXX this indicates a less than ideal API, we
-                    // should not be ignoring streams reported from the
-                    // next layer down.
                     Ok(mut stream) => match stream.retry_select(
                         ctx,
                         &mut selections.inner,
@@ -2859,9 +2852,6 @@ where
                     .dense_id_stream(&selected)
                     .map_err(|err| SelectorBatchError::Stream { err: err })
                 {
-                    // XXX this indicates a less than ideal API, we
-                    // should not be ignoring streams reported from the
-                    // next layer down.
                     Ok(mut stream) => match stream.complete_select(
                         ctx,
                         &mut selections.inner,
@@ -3029,7 +3019,7 @@ where
                 };
 
                 match selected.start_batch(ctx, parties) {
-                    // XXX this indicates a less than ideal API, we
+                    // ISSUE 53: this indicates a less than ideal API, we
                     // should not be ignoring streams reported from the
                     // next layer down.
                     (Ok(RetryIndefResult::Success(batch_id)), _) => {
@@ -3120,7 +3110,7 @@ where
                 .map_err(|err| SelectorBatchError::Stream { err: err })
             {
                 Ok(mut stream) => match stream.retry_start_batch(ctx, retry) {
-                    // XXX this indicates a less than ideal API, we
+                    // ISSUE 53: this indicates a less than ideal API, we
                     // should not be ignoring streams reported from the
                     // next layer down.
                     (Ok(RetryIndefResult::Success(batch_id)), _) => {
@@ -3190,7 +3180,7 @@ where
                 .map_err(|err| SelectorBatchError::Stream { err: err })
             {
                 Ok(mut stream) => match stream.complete_start_batch(ctx, err) {
-                    // XXX this indicates a less than ideal API, we
+                    // ISSUE 53: this indicates a less than ideal API, we
                     // should not be ignoring streams reported from the
                     // next layer down.
                     (Ok(RetryIndefResult::Success(batch_id)), _) => {
@@ -3428,9 +3418,6 @@ where
                     )
                 };
 
-                // XXX this indicates a less than ideal API, we
-                // should not be ignoring streams reported from the
-                // next layer down.
                 match selected.select(ctx, &mut selections.inner).0 {
                     Ok(RetryIndefResult::Success(())) => {
                         (Ok(RetryIndefResult::Success(())), streams)
@@ -3516,9 +3503,6 @@ where
                     .dense_id_stream(&selected)
                     .map_err(|err| SelectorBatchError::Stream { err: err })
                 {
-                    // XXX this indicates a less than ideal API, we
-                    // should not be ignoring streams reported from the
-                    // next layer down.
                     Ok(mut stream) => match stream.retry_select(
                         ctx,
                         &mut selections.inner,
@@ -3591,9 +3575,6 @@ where
                     .dense_id_stream(&selected)
                     .map_err(|err| SelectorBatchError::Stream { err: err })
                 {
-                    // XXX this indicates a less than ideal API, we
-                    // should not be ignoring streams reported from the
-                    // next layer down.
                     Ok(mut stream) => match stream.complete_select(
                         ctx,
                         &mut selections.inner,
@@ -3753,7 +3734,7 @@ where
                 };
 
                 match selected.start_batch(ctx) {
-                    // XXX this indicates a less than ideal API, we
+                    // ISSUE 53: this indicates a less than ideal API, we
                     // should not be ignoring streams reported from the
                     // next layer down.
                     (Ok(RetryIndefResult::Success(batch_id)), _) => {
@@ -3838,7 +3819,7 @@ where
                 .map_err(|err| SelectorBatchError::Stream { err: err })
             {
                 Ok(mut stream) => match stream.retry_start_batch(ctx, retry) {
-                    // XXX this indicates a less than ideal API, we
+                    // ISSUE 53: this indicates a less than ideal API, we
                     // should not be ignoring streams reported from the
                     // next layer down.
                     (Ok(RetryIndefResult::Success(batch_id)), _) => {
@@ -3904,7 +3885,7 @@ where
                 .map_err(|err| SelectorBatchError::Stream { err: err })
             {
                 Ok(mut stream) => match stream.complete_start_batch(ctx, err) {
-                    // XXX this indicates a less than ideal API, we
+                    // ISSUE 53: this indicates a less than ideal API, we
                     // should not be ignoring streams reported from the
                     // next layer down.
                     (Ok(RetryIndefResult::Success(batch_id)), _) => {

@@ -18,15 +18,19 @@
 
 //! Implementation of a [History] instance suitable for unreliable
 //! channel multiplexing.
+
 use std::collections::VecDeque;
+use std::convert::Infallible;
 use std::time::Duration;
 use std::time::Instant;
 
+use constellation_common::config::Create;
 use constellation_common::sched::History;
 
 use crate::config::FarSchedulerConfig;
 
 /// A logistic curve with the integer values precomputed.
+#[derive(Clone)]
 struct LogisticCurve {
     vals: Vec<f32>
 }
@@ -58,6 +62,7 @@ struct FailRecords {
     records: VecDeque<FailRecord>
 }
 
+#[derive(Clone)]
 pub(crate) struct FarHistoryConfig {
     retry_curve: LogisticCurve,
     retry_max_count: usize,
@@ -315,19 +320,22 @@ impl FarHistory {
     }
 }
 
-impl History for FarHistory {
+impl Create for FarHistory {
     type Config = FarHistoryConfig;
+    type CreateError = Infallible;
 
     #[inline]
-    fn new(config: &FarHistoryConfig) -> Self {
-        FarHistory {
+    fn create(config: FarHistoryConfig) -> Result<Self, Infallible> {
+        Ok(FarHistory {
             successes: SuccessRecords::with_capacity(config.success_max_count),
             failures: FailRecords::with_capacity(config.fail_max_count),
             nretries: 0,
             cached: None
-        }
+        })
     }
+}
 
+impl History for FarHistory {
     #[inline]
     fn success(
         &mut self,

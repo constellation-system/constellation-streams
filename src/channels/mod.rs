@@ -1336,7 +1336,7 @@ where
 
                 Ok(RetryResult::Success((streams, addrs, refresh, when)))
             }
-            // XXX these cases will break, because downstream will
+            // ISSUE 47: these cases will break, because downstream will
             // only see half the addresses.  Solution is probably to
             // cache addresses on the channels.
             (

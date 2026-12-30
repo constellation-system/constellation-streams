@@ -34,12 +34,12 @@ use constellation_common::config::CreateWithParam;
 use constellation_common::error::ErrorScope;
 use constellation_common::error::RecoverableError;
 use constellation_common::error::ScopedError;
+use constellation_common::notify::NotifyFlag;
 use constellation_common::retry::RetryResult;
 use constellation_common::retry::RetryWhen;
 use constellation_common::retry::WithRetryWhen;
 use constellation_common::retry::next_retry;
 use constellation_common::shutdown::ShutdownFlag;
-use constellation_common::sync::NotifyFlag;
 use mio::Token;
 
 use crate::addrs::test::TestEndpoint;

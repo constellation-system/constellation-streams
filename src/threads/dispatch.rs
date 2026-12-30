@@ -55,7 +55,6 @@ use std::fmt::Formatter;
 use std::hash::Hash;
 use std::io::Error;
 use std::marker::PhantomData;
-use std::sync::Arc;
 use std::thread::Builder;
 use std::thread::JoinHandle;
 use std::time::Instant;
@@ -70,13 +69,13 @@ use constellation_common::error::MutexPoison;
 use constellation_common::error::RecoverableError;
 use constellation_common::error::ScopedError;
 use constellation_common::error::WithMutexPoison;
+use constellation_common::notify::Notify;
+use constellation_common::notify::NotifyFlag;
 use constellation_common::retry::RetryResult;
 use constellation_common::retry::RetryWhen;
 use constellation_common::retry::next_retry;
 use constellation_common::retry::next_retry_definite;
 use constellation_common::shutdown::ShutdownFlag;
-use constellation_common::sync::Notify;
-use constellation_common::sync::NotifyFlag;
 use log::debug;
 use log::error;
 use log::info;
@@ -248,7 +247,7 @@ where
     Disp: Dispatch<Types, Ctx> + Send,
     Types: DispatchTypes<Ctx> {
     ctx: DispatchThreadCtx<Types::Chans, Ctx>,
-    // XXX Replace this hash table + counter with a better dense map
+    // ISSUE 55: Replace this hash table + counter with a better dense map
     // data structure.
     /// Current ID for creating DispatchedIDs
     curr_id: usize,
@@ -1322,7 +1321,6 @@ where
         let mut ctx = ThreadInnerCtx::new(ctx)?;
         let token = ctx.token();
         let waker = Waker::new(ctx.registry(), token)?;
-        let waker = Arc::new(waker);
         let notify = Notify::new(waker);
         let starter = DispatchThreadStarter {
             config: config,
@@ -1450,7 +1448,7 @@ where
         (Option<Vec<Types::ChannelParam>>, Option<Instant>),
         RecvStreamError<Types::ReportStreamError, Types::ChanShutdownError>
     > {
-        // XXX use a size hint here.
+        // ISSUE 54: use a size hint here.
         let pull_streams = HashMap::new();
         let pending = PushModeResult::new(Some(now), None, false);
         let mut dispatched = DispatchedEntry {
@@ -1937,7 +1935,7 @@ where
                                     outbounds.push(disp.clone());
                                 }
                                 None => {
-                                    // XXX use size hint here
+                                    // ISSUE 54: use size hint here
                                     let vec = vec![disp.clone()];
 
                                     outbounds = Some(vec);
@@ -2583,6 +2581,8 @@ where
 }
 
 #[cfg(test)]
+use std::sync::Arc;
+#[cfg(test)]
 use std::sync::Mutex;
 #[cfg(test)]
 use std::time::Duration;
@@ -2682,7 +2682,6 @@ fn test_recv_session_send() {
     let mut ctx = ThreadInnerCtx::new(()).expect("Expected success");
     let token = ctx.token();
     let waker = Waker::new(ctx.registry(), token).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let mut thread: DispatchThread<ThreadTestTypes, TestDispatch, _> =
         DispatchThread::create(
@@ -2827,7 +2826,6 @@ fn test_recv_session_retry_send() {
     let mut ctx = ThreadInnerCtx::new(()).expect("Expected success");
     let token = ctx.token();
     let waker = Waker::new(ctx.registry(), token).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let mut thread: DispatchThread<ThreadTestTypes, TestDispatch, _> =
         DispatchThread::create(
@@ -2991,7 +2989,6 @@ fn test_recv_error() {
     let mut ctx = ThreadInnerCtx::new(()).expect("Expected success");
     let token = ctx.token();
     let waker = Waker::new(ctx.registry(), token).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let mut thread: DispatchThread<ThreadTestTypes, TestDispatch, _> =
         DispatchThread::create(
@@ -3095,7 +3092,6 @@ fn test_send_error() {
     let mut ctx = ThreadInnerCtx::new(()).expect("Expected success");
     let token = ctx.token();
     let waker = Waker::new(ctx.registry(), token).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let mut thread: DispatchThread<ThreadTestTypes, TestDispatch, _> =
         DispatchThread::create(
@@ -3248,7 +3244,6 @@ fn test_recv_session_send_retry() {
     let mut ctx = ThreadInnerCtx::new(()).expect("Expected success");
     let token = ctx.token();
     let waker = Waker::new(ctx.registry(), token).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let mut thread: DispatchThread<ThreadTestTypes, TestDispatch, _> =
         DispatchThread::create(
@@ -3449,7 +3444,6 @@ fn test_recv_session_send_retry_error() {
     let mut ctx = ThreadInnerCtx::new(()).expect("Expected success");
     let token = ctx.token();
     let waker = Waker::new(ctx.registry(), token).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let mut thread: DispatchThread<ThreadTestTypes, TestDispatch, _> =
         DispatchThread::create(
@@ -3641,7 +3635,6 @@ fn test_recv_session_send_retry_retry() {
     let mut ctx = ThreadInnerCtx::new(()).expect("Expected success");
     let token = ctx.token();
     let waker = Waker::new(ctx.registry(), token).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let mut thread: DispatchThread<ThreadTestTypes, TestDispatch, _> =
         DispatchThread::create(
@@ -3903,7 +3896,6 @@ fn test_recv_session_send_retry_complete() {
     let mut ctx = ThreadInnerCtx::new(()).expect("Expected success");
     let token = ctx.token();
     let waker = Waker::new(ctx.registry(), token).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let mut thread: DispatchThread<ThreadTestTypes, TestDispatch, _> =
         DispatchThread::create(
@@ -4155,7 +4147,6 @@ fn test_recv_session_send_complete() {
     let mut ctx = ThreadInnerCtx::new(()).expect("Expected success");
     let token = ctx.token();
     let waker = Waker::new(ctx.registry(), token).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let mut thread: DispatchThread<ThreadTestTypes, TestDispatch, _> =
         DispatchThread::create(
@@ -4360,7 +4351,6 @@ fn test_recv_session_send_complete_error() {
     let mut ctx = ThreadInnerCtx::new(()).expect("Expected success");
     let token = ctx.token();
     let waker = Waker::new(ctx.registry(), token).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let mut thread: DispatchThread<ThreadTestTypes, TestDispatch, _> =
         DispatchThread::create(
@@ -4597,7 +4587,6 @@ fn test_recv_session_send_complete_complete() {
     let mut ctx = ThreadInnerCtx::new(()).expect("Expected success");
     let token = ctx.token();
     let waker = Waker::new(ctx.registry(), token).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let mut thread: DispatchThread<ThreadTestTypes, TestDispatch, _> =
         DispatchThread::create(
@@ -4859,7 +4848,6 @@ fn test_recv_session_send_complete_retry() {
     let mut ctx = ThreadInnerCtx::new(()).expect("Expected success");
     let token = ctx.token();
     let waker = Waker::new(ctx.registry(), token).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let mut thread: DispatchThread<ThreadTestTypes, TestDispatch, _> =
         DispatchThread::create(
@@ -5109,7 +5097,6 @@ fn test_recv_session_recv_one() {
     let mut ctx = ThreadInnerCtx::new(()).expect("Expected success");
     let token = ctx.token();
     let waker = Waker::new(ctx.registry(), token).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let mut thread: DispatchThread<ThreadTestTypes, TestDispatch, _> =
         DispatchThread::create(
@@ -5258,7 +5245,6 @@ fn test_recv_session_recv_two() {
     let mut ctx = ThreadInnerCtx::new(()).expect("Expected success");
     let token = ctx.token();
     let waker = Waker::new(ctx.registry(), token).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let mut thread: DispatchThread<ThreadTestTypes, TestDispatch, _> =
         DispatchThread::create(
@@ -5432,7 +5418,6 @@ fn test_recv_session_recv_collide() {
     let mut ctx = ThreadInnerCtx::new(()).expect("Expected success");
     let token = ctx.token();
     let waker = Waker::new(ctx.registry(), token).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let mut thread: DispatchThread<ThreadTestTypes, TestDispatch, _> =
         DispatchThread::create(
@@ -5661,7 +5646,6 @@ fn test_recv_session_recv_collide_error() {
     let mut ctx = ThreadInnerCtx::new(()).expect("Expected success");
     let token = ctx.token();
     let waker = Waker::new(ctx.registry(), token).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let mut thread: DispatchThread<ThreadTestTypes, TestDispatch, _> =
         DispatchThread::create(
@@ -5871,7 +5855,6 @@ fn test_recv_session_recv_collide_retry_shutdown() {
     let mut ctx = ThreadInnerCtx::new(()).expect("Expected success");
     let token = ctx.token();
     let waker = Waker::new(ctx.registry(), token).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let mut thread: DispatchThread<ThreadTestTypes, TestDispatch, _> =
         DispatchThread::create(
@@ -6160,7 +6143,6 @@ fn test_recv_session_recv_collide_retry_shutdown_error() {
     let mut ctx = ThreadInnerCtx::new(()).expect("Expected success");
     let token = ctx.token();
     let waker = Waker::new(ctx.registry(), token).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let mut thread: DispatchThread<ThreadTestTypes, TestDispatch, _> =
         DispatchThread::create(
@@ -6397,7 +6379,6 @@ fn test_recv_session_refresh() {
     let mut ctx = ThreadInnerCtx::new(()).expect("Expected success");
     let token = ctx.token();
     let waker = Waker::new(ctx.registry(), token).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let mut thread: DispatchThread<ThreadTestTypes, TestDispatch, _> =
         DispatchThread::create(
@@ -6598,7 +6579,6 @@ fn test_recv_session_refresh_complete_imm() {
     let mut ctx = ThreadInnerCtx::new(()).expect("Expected success");
     let token = ctx.token();
     let waker = Waker::new(ctx.registry(), token).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let mut thread: DispatchThread<ThreadTestTypes, TestDispatch, _> =
         DispatchThread::create(
@@ -6800,7 +6780,6 @@ fn test_recv_session_refresh_complete() {
     let mut ctx = ThreadInnerCtx::new(()).expect("Expected success");
     let token = ctx.token();
     let waker = Waker::new(ctx.registry(), token).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let mut thread: DispatchThread<ThreadTestTypes, TestDispatch, _> =
         DispatchThread::create(
@@ -7059,7 +7038,6 @@ fn test_recv_session_refresh_complete_imm_complete_imm() {
     let mut ctx = ThreadInnerCtx::new(()).expect("Expected success");
     let token = ctx.token();
     let waker = Waker::new(ctx.registry(), token).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let mut thread: DispatchThread<ThreadTestTypes, TestDispatch, _> =
         DispatchThread::create(
@@ -7268,7 +7246,6 @@ fn test_recv_session_refresh_complete_imm_complete() {
     let mut ctx = ThreadInnerCtx::new(()).expect("Expected success");
     let token = ctx.token();
     let waker = Waker::new(ctx.registry(), token).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let mut thread: DispatchThread<ThreadTestTypes, TestDispatch, _> =
         DispatchThread::create(
@@ -7528,7 +7505,6 @@ fn test_recv_session_refresh_complete_complete_imm() {
     let mut ctx = ThreadInnerCtx::new(()).expect("Expected success");
     let token = ctx.token();
     let waker = Waker::new(ctx.registry(), token).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let mut thread: DispatchThread<ThreadTestTypes, TestDispatch, _> =
         DispatchThread::create(
@@ -7789,7 +7765,6 @@ fn test_recv_session_refresh_complete_complete() {
     let mut ctx = ThreadInnerCtx::new(()).expect("Expected success");
     let token = ctx.token();
     let waker = Waker::new(ctx.registry(), token).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let mut thread: DispatchThread<ThreadTestTypes, TestDispatch, _> =
         DispatchThread::create(
@@ -8092,7 +8067,6 @@ fn test_recv_session_refresh_permanent() {
     let mut ctx = ThreadInnerCtx::new(()).expect("Expected success");
     let token = ctx.token();
     let waker = Waker::new(ctx.registry(), token).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let mut thread: DispatchThread<ThreadTestTypes, TestDispatch, _> =
         DispatchThread::create(
@@ -8276,7 +8250,6 @@ fn test_recv_session_refresh_complete_imm_permanent() {
     let mut ctx = ThreadInnerCtx::new(()).expect("Expected success");
     let token = ctx.token();
     let waker = Waker::new(ctx.registry(), token).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let mut thread: DispatchThread<ThreadTestTypes, TestDispatch, _> =
         DispatchThread::create(
@@ -8460,7 +8433,6 @@ fn test_recv_session_refresh_complete_permanent() {
     let mut ctx = ThreadInnerCtx::new(()).expect("Expected success");
     let token = ctx.token();
     let waker = Waker::new(ctx.registry(), token).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let mut thread: DispatchThread<ThreadTestTypes, TestDispatch, _> =
         DispatchThread::create(
@@ -8698,7 +8670,6 @@ fn test_recv_session_refresh_complete_imm_retry() {
     let mut ctx = ThreadInnerCtx::new(()).expect("Expected success");
     let token = ctx.token();
     let waker = Waker::new(ctx.registry(), token).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let mut thread: DispatchThread<ThreadTestTypes, TestDispatch, _> =
         DispatchThread::create(
@@ -8959,7 +8930,6 @@ fn test_recv_session_refresh_complete_retry() {
     let mut ctx = ThreadInnerCtx::new(()).expect("Expected success");
     let token = ctx.token();
     let waker = Waker::new(ctx.registry(), token).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let mut thread: DispatchThread<ThreadTestTypes, TestDispatch, _> =
         DispatchThread::create(
@@ -9261,7 +9231,6 @@ fn test_recv_session_refresh_retry() {
     let mut ctx = ThreadInnerCtx::new(()).expect("Expected success");
     let token = ctx.token();
     let waker = Waker::new(ctx.registry(), token).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let mut thread: DispatchThread<ThreadTestTypes, TestDispatch, _> =
         DispatchThread::create(
@@ -9516,7 +9485,6 @@ fn test_recv_session_refresh_retry_retry() {
     let mut ctx = ThreadInnerCtx::new(()).expect("Expected success");
     let token = ctx.token();
     let waker = Waker::new(ctx.registry(), token).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let mut thread: DispatchThread<ThreadTestTypes, TestDispatch, _> =
         DispatchThread::create(
@@ -9823,7 +9791,6 @@ fn test_recv_session_refresh_retry_complete_imm() {
     let mut ctx = ThreadInnerCtx::new(()).expect("Expected success");
     let token = ctx.token();
     let waker = Waker::new(ctx.registry(), token).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let mut thread: DispatchThread<ThreadTestTypes, TestDispatch, _> =
         DispatchThread::create(
@@ -10080,7 +10047,6 @@ fn test_recv_session_refresh_retry_complete() {
     let mut ctx = ThreadInnerCtx::new(()).expect("Expected success");
     let token = ctx.token();
     let waker = Waker::new(ctx.registry(), token).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let mut thread: DispatchThread<ThreadTestTypes, TestDispatch, _> =
         DispatchThread::create(
@@ -10386,7 +10352,6 @@ fn test_recv_session_refresh_retry_permanent() {
     let mut ctx = ThreadInnerCtx::new(()).expect("Expected success");
     let token = ctx.token();
     let waker = Waker::new(ctx.registry(), token).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let mut thread: DispatchThread<ThreadTestTypes, TestDispatch, _> =
         DispatchThread::create(
@@ -10613,7 +10578,6 @@ fn test_recv_session_send_indef() {
     let mut ctx = ThreadInnerCtx::new(()).expect("Expected success");
     let token = ctx.token();
     let waker = Waker::new(ctx.registry(), token).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let mut thread: DispatchThread<ThreadTestTypes, TestDispatch, _> =
         DispatchThread::create(
@@ -10763,7 +10727,6 @@ fn test_recv_session_send_indef_refresh() {
     let mut ctx = ThreadInnerCtx::new(()).expect("Expected success");
     let token = ctx.token();
     let waker = Waker::new(ctx.registry(), token).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let mut thread: DispatchThread<ThreadTestTypes, TestDispatch, _> =
         DispatchThread::create(
@@ -10976,7 +10939,6 @@ fn test_recv_session_send_indef_retry_refresh() {
     let mut ctx = ThreadInnerCtx::new(()).expect("Expected success");
     let token = ctx.token();
     let waker = Waker::new(ctx.registry(), token).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let mut thread: DispatchThread<ThreadTestTypes, TestDispatch, _> =
         DispatchThread::create(
@@ -11237,7 +11199,6 @@ fn test_recv_session_send_indef_complete_refresh() {
     let mut ctx = ThreadInnerCtx::new(()).expect("Expected success");
     let token = ctx.token();
     let waker = Waker::new(ctx.registry(), token).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let mut thread: DispatchThread<ThreadTestTypes, TestDispatch, _> =
         DispatchThread::create(
@@ -11498,7 +11459,6 @@ fn test_recv_session_send_indef_indef_refresh() {
     let mut ctx = ThreadInnerCtx::new(()).expect("Expected success");
     let token = ctx.token();
     let waker = Waker::new(ctx.registry(), token).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let mut thread: DispatchThread<ThreadTestTypes, TestDispatch, _> =
         DispatchThread::create(
@@ -11706,7 +11666,6 @@ fn test_recv_session_send_indef_refresh_retry() {
     let mut ctx = ThreadInnerCtx::new(()).expect("Expected success");
     let token = ctx.token();
     let waker = Waker::new(ctx.registry(), token).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let mut thread: DispatchThread<ThreadTestTypes, TestDispatch, _> =
         DispatchThread::create(
@@ -11974,7 +11933,6 @@ fn test_recv_session_send_indef_retry_refresh_retry() {
     let mut ctx = ThreadInnerCtx::new(()).expect("Expected success");
     let token = ctx.token();
     let waker = Waker::new(ctx.registry(), token).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let mut thread: DispatchThread<ThreadTestTypes, TestDispatch, _> =
         DispatchThread::create(
@@ -12290,7 +12248,6 @@ fn test_recv_session_send_indef_complete_refresh_retry() {
     let mut ctx = ThreadInnerCtx::new(()).expect("Expected success");
     let token = ctx.token();
     let waker = Waker::new(ctx.registry(), token).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let mut thread: DispatchThread<ThreadTestTypes, TestDispatch, _> =
         DispatchThread::create(
@@ -12605,7 +12562,6 @@ fn test_recv_session_send_indef_indef_refresh_retry() {
     let mut ctx = ThreadInnerCtx::new(()).expect("Expected success");
     let token = ctx.token();
     let waker = Waker::new(ctx.registry(), token).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let mut thread: DispatchThread<ThreadTestTypes, TestDispatch, _> =
         DispatchThread::create(
@@ -12862,7 +12818,6 @@ fn test_recv_session_send_indef_refresh_complete_imm() {
     let mut ctx = ThreadInnerCtx::new(()).expect("Expected success");
     let token = ctx.token();
     let waker = Waker::new(ctx.registry(), token).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let mut thread: DispatchThread<ThreadTestTypes, TestDispatch, _> =
         DispatchThread::create(
@@ -13080,7 +13035,6 @@ fn test_recv_session_send_indef_retry_refresh_complete_imm() {
     let mut ctx = ThreadInnerCtx::new(()).expect("Expected success");
     let token = ctx.token();
     let waker = Waker::new(ctx.registry(), token).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let mut thread: DispatchThread<ThreadTestTypes, TestDispatch, _> =
         DispatchThread::create(
@@ -13346,7 +13300,6 @@ fn test_recv_session_send_indef_complete_refresh_complete_imm() {
     let mut ctx = ThreadInnerCtx::new(()).expect("Expected success");
     let token = ctx.token();
     let waker = Waker::new(ctx.registry(), token).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let mut thread: DispatchThread<ThreadTestTypes, TestDispatch, _> =
         DispatchThread::create(
@@ -13612,7 +13565,6 @@ fn test_recv_session_send_indef_indef_refresh_complete_imm() {
     let mut ctx = ThreadInnerCtx::new(()).expect("Expected success");
     let token = ctx.token();
     let waker = Waker::new(ctx.registry(), token).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let mut thread: DispatchThread<ThreadTestTypes, TestDispatch, _> =
         DispatchThread::create(
@@ -13822,7 +13774,6 @@ fn test_recv_session_send_indef_refresh_complete() {
     let mut ctx = ThreadInnerCtx::new(()).expect("Expected success");
     let token = ctx.token();
     let waker = Waker::new(ctx.registry(), token).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let mut thread: DispatchThread<ThreadTestTypes, TestDispatch, _> =
         DispatchThread::create(
@@ -14092,7 +14043,6 @@ fn test_recv_session_send_indef_retry_refresh_complete() {
     let mut ctx = ThreadInnerCtx::new(()).expect("Expected success");
     let token = ctx.token();
     let waker = Waker::new(ctx.registry(), token).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let mut thread: DispatchThread<ThreadTestTypes, TestDispatch, _> =
         DispatchThread::create(
@@ -14410,7 +14360,6 @@ fn test_recv_session_send_indef_complete_refresh_complete() {
     let mut ctx = ThreadInnerCtx::new(()).expect("Expected success");
     let token = ctx.token();
     let waker = Waker::new(ctx.registry(), token).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let mut thread: DispatchThread<ThreadTestTypes, TestDispatch, _> =
         DispatchThread::create(
@@ -14727,7 +14676,6 @@ fn test_recv_session_send_indef_indef_refresh_complete() {
     let mut ctx = ThreadInnerCtx::new(()).expect("Expected success");
     let token = ctx.token();
     let waker = Waker::new(ctx.registry(), token).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let mut thread: DispatchThread<ThreadTestTypes, TestDispatch, _> =
         DispatchThread::create(
@@ -14993,7 +14941,6 @@ fn test_recv_session_send_indef_listen_refresh() {
     let mut ctx = ThreadInnerCtx::new(()).expect("Expected success");
     let token = ctx.token();
     let waker = Waker::new(ctx.registry(), token).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let mut thread: DispatchThread<ThreadTestTypes, TestDispatch, _> =
         DispatchThread::create(
@@ -15212,7 +15159,6 @@ fn test_recv_session_send_indef_listen_refresh_retry() {
     let mut ctx = ThreadInnerCtx::new(()).expect("Expected success");
     let token = ctx.token();
     let waker = Waker::new(ctx.registry(), token).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let mut thread: DispatchThread<ThreadTestTypes, TestDispatch, _> =
         DispatchThread::create(
@@ -15483,7 +15429,6 @@ fn test_recv_session_send_indef_listen_refresh_complete_imm() {
     let mut ctx = ThreadInnerCtx::new(()).expect("Expected success");
     let token = ctx.token();
     let waker = Waker::new(ctx.registry(), token).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let mut thread: DispatchThread<ThreadTestTypes, TestDispatch, _> =
         DispatchThread::create(
@@ -15704,7 +15649,6 @@ fn test_recv_session_send_indef_listen_refresh_complete() {
     let mut ctx = ThreadInnerCtx::new(()).expect("Expected success");
     let token = ctx.token();
     let waker = Waker::new(ctx.registry(), token).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let mut thread: DispatchThread<ThreadTestTypes, TestDispatch, _> =
         DispatchThread::create(

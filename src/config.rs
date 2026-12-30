@@ -16,7 +16,7 @@
 // License along with this program.  If not, see
 // <https://www.gnu.org/licenses/>.
 
-// XXX Size hints in this module need to be cleaned up.
+// ISSUE 54: Size hints in this module need to be cleaned up.
 
 //! Configuration objects.
 //!
@@ -441,7 +441,7 @@ pub struct PollThreadConfig<Channels, Mode, Stream, MsgAuthN> {
         default = "PollThreadConfig::<Channels, Mode, Stream, MsgAuthN>::default_nevents"
     )]
     num_events: usize,
-    // XXX this should be something we can obtain from the stream
+    // ISSUE 54: this should be something we can obtain from the stream
     // configuration.
     #[serde(default)]
     num_sessions: Option<usize>
@@ -478,14 +478,14 @@ pub struct DispatchThreadConfig<Channels, Mode> {
     #[serde(
         default = "DispatchThreadConfig::<Channels, Mode>::default_nevents"
     )]
-    // XXX Some of these we should be able to figure out from the
+    // ISSUE 54: Some of these we should be able to figure out from the
     // configuration.
     num_events: usize,
     #[serde(default)]
     num_sessions: Option<usize>,
     #[serde(default)]
     num_dispatched: Option<usize>,
-    // XXX this field probably needs to be gotten rid of.
+    // ISSUE 54: this field probably needs to be gotten rid of.
     #[serde(default)]
     num_tokens: Option<usize>
 }

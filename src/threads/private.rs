@@ -51,11 +51,11 @@ use constellation_common::error::ErrorScope;
 use constellation_common::error::RecoverableError;
 use constellation_common::error::ScopedError;
 use constellation_common::error::WithMutexPoison;
+use constellation_common::lazy::LazyInitVec;
 use constellation_common::net::PrivateMsgs;
 use constellation_common::retry::RetryIndefResult;
 use constellation_common::retry::RetryResult;
 use constellation_common::retry::RetryWhen;
-use constellation_common::util::LazyInitVec;
 use log::debug;
 use log::error;
 use log::trace;
@@ -2624,7 +2624,7 @@ where
         Result<PushModeResult, Self::SendError>,
         Option<Vec<Types::PullStreams>>
     ) {
-        // XXX do a size hint by the number of indefs.
+        // ISSUE 54: do a size hint by the number of indefs.
         let mut out = PushModeResult::default();
         let mut chans = if let Some(msgs) = &self.msgs_indefs {
             if self.frags_indef {

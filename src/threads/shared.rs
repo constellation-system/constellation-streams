@@ -49,11 +49,11 @@ use constellation_common::error::ErrorScope;
 use constellation_common::error::RecoverableError;
 use constellation_common::error::ScopedError;
 use constellation_common::error::WithMutexPoison;
+use constellation_common::lazy::LazyInitVec;
 use constellation_common::net::SharedMsgs;
 use constellation_common::retry::RetryIndefResult;
 use constellation_common::retry::RetryResult;
 use constellation_common::retry::RetryWhen;
-use constellation_common::util::LazyInitVec;
 use log::debug;
 use log::error;
 use log::trace;
@@ -173,8 +173,8 @@ where
             >
         >
     >,
-    // XXX figure out a way to ensure dense IDs, so we don't have to
-    // use HashSets here..
+    // ISSUE 56: figure out a way to ensure dense IDs, so we don't have to
+    // use HashSets here.
     /// All currently-live parties.
     live: HashSet<Stream::PartyID>,
     /// Indefinitely-delayed messages.

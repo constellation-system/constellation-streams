@@ -48,6 +48,7 @@ use constellation_common::error::RecoverableError;
 use constellation_common::error::ScopedError;
 use constellation_common::error::WithMutexPoison;
 use constellation_common::hashid::HashID;
+use constellation_common::lazy::LazyInitVec;
 use constellation_common::retry::Retry;
 use constellation_common::retry::RetryIndefResult;
 use constellation_common::retry::RetryResult;
@@ -59,7 +60,6 @@ use constellation_common::sched::RefreshError;
 use constellation_common::sched::ReportError;
 use constellation_common::sched::Scheduler;
 use constellation_common::sched::SelectError;
-use constellation_common::util::LazyInitVec;
 use log::debug;
 use log::error;
 use log::trace;
@@ -415,8 +415,6 @@ where
         self.streams = new_streams;
         self.stream_ids = new_stream_ids;
 
-        // XXX need to shut down all the remaining old streams
-
         Ok(())
     }
 
@@ -448,7 +446,7 @@ where
         self.sched.success_id(id)
     }
 
-    // XXX Need to clear out streams that have failed with an error
+    // ISSUE 51: Need to clear out streams that have failed with an error
     // indicating the stream is no longer viable.
 
     /// Report a success for a given stream.
@@ -880,8 +878,6 @@ where
             .take())
     }
 }
-
-// XXX Eliminate code duplication here
 
 impl<Epochs, StreamID, Stream, Ctx> PushStream<Ctx>
     for DispatchSelector<Epochs, StreamID, Stream, Ctx>
@@ -1344,9 +1340,6 @@ where
 
                 selections.id = Some(id.clone());
 
-                // XXX this indicates a less than ideal API, we
-                // should not be ignoring streams reported from the
-                // next layer down.
                 match stream
                     .select(ctx, &mut selections.inner, parties)
                     .0
@@ -1642,7 +1635,7 @@ where
         match self.select_stream() {
             // We succeeded, now create a batch on that stream.
             Ok(RetryIndefResult::Success((mut stream, id))) => {
-                // XXX this indicates a less than ideal API, we
+                // ISSUE 53: this indicates a less than ideal API, we
                 // should not be ignoring streams reported from the
                 // next layer down.
                 let (res, _) = stream.start_batch(ctx, parties);
@@ -1983,9 +1976,6 @@ where
 
                 selections.id = Some(id.clone());
 
-                // XXX this indicates a less than ideal API, we
-                // should not be ignoring streams reported from the
-                // next layer down.
                 match stream.select(ctx, &mut selections.inner).0.map_err(
                     |err| SelectorBatchError::Batch {
                         batch: SelectorBatchSelectError::Stream {
@@ -2252,7 +2242,7 @@ where
         match self.select_stream() {
             // We succeeded, now create a batch on that stream.
             Ok(RetryIndefResult::Success((mut stream, id))) => {
-                // XXX this indicates a less than ideal API, we
+                // ISSUE 53: this indicates a less than ideal API, we
                 // should not be ignoring streams reported from the
                 // next layer down.
                 let (res, _) = stream.start_batch(ctx);
@@ -2547,9 +2537,6 @@ where
                        "selected substream {}",
                        selected);
 
-                // XXX this indicates a less than ideal API, we
-                // should not be ignoring streams reported from the
-                // next layer down.
                 match stream.push_frags(ctx, id, frags).0.map_err(|err| {
                     SelectorBatchError::Batch {
                         batch: SelectorBatchSelectError::Stream {
@@ -2769,9 +2756,6 @@ where
                        "selected substream {}",
                        selected);
 
-                // XXX this indicates a less than ideal API, we
-                // should not be ignoring streams reported from the
-                // next layer down.
                 match stream.push_offer(ctx, hash, frags).0.map_err(|err| {
                     SelectorBatchError::Batch {
                         batch: SelectorBatchSelectError::Stream {
@@ -3000,9 +2984,6 @@ where
                        "selected substream {}",
                        id);
 
-                // XXX this indicates a less than ideal API, we
-                // should not be ignoring streams reported from the
-                // next layer down.
                 match stream.push(ctx, msg).0.map_err(|err| {
                     SelectorBatchError::Batch {
                         batch: SelectorBatchSelectError::Stream {
@@ -3379,9 +3360,6 @@ where
                        "selected substream {}",
                        id);
 
-                // XXX this indicates a less than ideal API, we
-                // should not be ignoring streams reported from the
-                // next layer down.
                 match stream.push(ctx, parties, msg).0.map_err(|err| {
                     SelectorBatchError::Batch {
                         batch: SelectorBatchSelectError::Stream {

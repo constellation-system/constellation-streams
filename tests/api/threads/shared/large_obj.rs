@@ -34,10 +34,10 @@ use constellation_common::error::ErrorScope;
 use constellation_common::hashid::HashAlgo;
 use constellation_common::hashid::SHA3Algo;
 use constellation_common::hashid::SHA3ID;
+use constellation_common::notify::Notify;
 use constellation_common::retry::Retry;
 use constellation_common::retry::RetryIndefResult;
 use constellation_common::retry::RetryResult;
-use constellation_common::sync::Notify;
 use constellation_streams::config::LargeObjProtoConfig;
 use constellation_streams::config::SharedLargeObjModeConfig;
 use constellation_streams::large_obj::LargeObjFrag;
@@ -110,7 +110,6 @@ fn test_send_from_outbound_offer_succeed() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -269,7 +268,6 @@ fn test_send_from_outbound_offer_retry() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -473,7 +471,6 @@ fn test_send_from_outbound_offer_indef() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -679,7 +676,6 @@ fn test_send_from_outbound_offer_complete_imm() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -840,7 +836,6 @@ fn test_send_from_outbound_offer_complete() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -1038,7 +1033,6 @@ fn test_send_from_outbound_offer_permanent() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -1148,7 +1142,6 @@ fn test_send_from_outbound_offer_retry_retry() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -1406,7 +1399,6 @@ fn test_send_from_outbound_offer_retry_complete_imm() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -1619,7 +1611,6 @@ fn test_send_from_outbound_offer_retry_complete() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -1873,7 +1864,6 @@ fn test_send_from_outbound_offer_retry_indef() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -2123,7 +2113,6 @@ fn test_send_from_outbound_offer_retry_permanent() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -2274,7 +2263,6 @@ fn test_send_from_outbound_offer_indef_retry() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -2524,7 +2512,6 @@ fn test_send_from_outbound_offer_indef_indef() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -2779,7 +2766,6 @@ fn test_send_from_outbound_offer_indef_complete_imm() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -2988,7 +2974,6 @@ fn test_send_from_outbound_offer_indef_complete() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -3234,7 +3219,6 @@ fn test_send_from_outbound_offer_indef_permanent() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -3391,7 +3375,6 @@ fn test_send_from_outbound_offer_complete_imm_retry() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -3602,7 +3585,6 @@ fn test_send_from_outbound_offer_complete_retry() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -3856,7 +3838,6 @@ fn test_send_from_outbound_offer_complete_imm_indef() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -4065,7 +4046,6 @@ fn test_send_from_outbound_offer_complete_indef() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -4323,7 +4303,6 @@ fn test_send_from_outbound_offer_complete_imm_complete_imm() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -4491,7 +4470,6 @@ fn test_send_from_outbound_offer_complete_complete_imm() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -4704,7 +4682,6 @@ fn test_send_from_outbound_offer_complete_imm_complete() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -4917,7 +4894,6 @@ fn test_send_from_outbound_offer_complete_complete() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -5174,7 +5150,6 @@ fn test_send_from_outbound_offer_complete_imm_permanent() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -5339,7 +5314,6 @@ fn test_send_from_outbound_offer_complete_permanent() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -5496,7 +5470,6 @@ fn test_send_from_outbound_frags_retry() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -5701,7 +5674,6 @@ fn test_send_from_outbound_frags_indef() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -5908,7 +5880,6 @@ fn test_send_from_outbound_frags_complete_imm() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -6069,7 +6040,6 @@ fn test_send_from_outbound_frags_complete() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -6275,7 +6245,6 @@ fn test_send_from_outbound_frags_permanent() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -6438,7 +6407,6 @@ fn test_send_from_outbound_frags_retry_retry() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -6698,7 +6666,6 @@ fn test_send_from_outbound_frags_retry_complete_imm() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -6912,7 +6879,6 @@ fn test_send_from_outbound_frags_retry_complete() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -7168,7 +7134,6 @@ fn test_send_from_outbound_frags_retry_indef() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -7427,7 +7392,6 @@ fn test_send_from_outbound_frags_retry_permanent() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -7632,7 +7596,6 @@ fn test_send_from_outbound_frags_indef_retry() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -7884,7 +7847,6 @@ fn test_send_from_outbound_frags_indef_indef() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -8140,7 +8102,6 @@ fn test_send_from_outbound_frags_indef_complete_imm() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -8350,7 +8311,6 @@ fn test_send_from_outbound_frags_indef_complete() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -8605,7 +8565,6 @@ fn test_send_from_outbound_frags_indef_permanent() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -8816,7 +8775,6 @@ fn test_send_from_outbound_frags_complete_imm_retry() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -9028,7 +8986,6 @@ fn test_send_from_outbound_frags_complete_retry() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -9284,7 +9241,6 @@ fn test_send_from_outbound_frags_complete_imm_indef() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -9494,7 +9450,6 @@ fn test_send_from_outbound_frags_complete_indef() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -9756,7 +9711,6 @@ fn test_send_from_outbound_frags_complete_imm_complete_imm() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -9926,7 +9880,6 @@ fn test_send_from_outbound_frags_complete_complete_imm() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -10142,7 +10095,6 @@ fn test_send_from_outbound_frags_complete_imm_complete() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -10358,7 +10310,6 @@ fn test_send_from_outbound_frags_complete_complete() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -10617,7 +10568,6 @@ fn test_send_from_outbound_frags_complete_imm_permanent() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -10783,7 +10733,6 @@ fn test_send_from_outbound_frags_complete_permanent() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -10981,7 +10930,6 @@ fn test_send_from_outbound_msg_succeed() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -11109,7 +11057,6 @@ fn test_send_from_outbound_msg_select_retry() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -11282,7 +11229,6 @@ fn test_send_from_outbound_msg_create_retry() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -11455,7 +11401,6 @@ fn test_send_from_outbound_msg_add_retry() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -11632,7 +11577,6 @@ fn test_send_from_outbound_msg_finish_retry() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -11816,7 +11760,6 @@ fn test_send_from_outbound_msg_select_retry_create_retry() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -12037,7 +11980,6 @@ fn test_send_from_outbound_msg_select_retry_add_retry() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -12262,7 +12204,6 @@ fn test_send_from_outbound_msg_select_retry_finish_retry() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -12491,7 +12432,6 @@ fn test_send_from_outbound_msg_create_retry_add_retry() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -12716,7 +12656,6 @@ fn test_send_from_outbound_msg_create_retry_finish_retry() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -12945,7 +12884,6 @@ fn test_send_from_outbound_msg_add_retry_finish_retry() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -13181,7 +13119,6 @@ fn test_send_from_outbound_msg_select_retry_create_complete_imm() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -13360,7 +13297,6 @@ fn test_send_from_outbound_msg_select_retry_create_complete() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -13584,7 +13520,6 @@ fn test_send_from_outbound_msg_select_retry_add_complete_imm() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -13763,7 +13698,6 @@ fn test_send_from_outbound_msg_select_retry_add_complete() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -13991,7 +13925,6 @@ fn test_send_from_outbound_msg_select_retry_finish_complete_imm() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -14170,7 +14103,6 @@ fn test_send_from_outbound_msg_select_retry_finish_complete() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -14402,7 +14334,6 @@ fn test_send_from_outbound_msg_create_retry_add_complete_imm() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -14581,7 +14512,6 @@ fn test_send_from_outbound_msg_create_retry_add_complete() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -14809,7 +14739,6 @@ fn test_send_from_outbound_msg_create_retry_finish_complete_imm() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -14988,7 +14917,6 @@ fn test_send_from_outbound_msg_create_retry_finish_complete() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -15220,7 +15148,6 @@ fn test_send_from_outbound_msg_add_retry_finish_complete_imm() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -15403,7 +15330,6 @@ fn test_send_from_outbound_msg_add_retry_finish_complete() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -15638,7 +15564,6 @@ fn test_send_from_outbound_msg_select_retry_create_permanent() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -15815,7 +15740,6 @@ fn test_send_from_outbound_msg_select_retry_add_permanent() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -15992,7 +15916,6 @@ fn test_send_from_outbound_msg_select_retry_finish_permanent() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -16169,7 +16092,6 @@ fn test_send_from_outbound_msg_create_retry_add_permanent() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -16346,7 +16268,6 @@ fn test_send_from_outbound_msg_create_retry_finish_permanent() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -16523,7 +16444,6 @@ fn test_send_from_outbound_msg_add_retry_finish_permanent() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -16697,7 +16617,6 @@ fn test_send_from_outbound_msg_select_indef() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -16874,7 +16793,6 @@ fn test_send_from_outbound_msg_select_indef_create_retry() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -17096,7 +17014,6 @@ fn test_send_from_outbound_msg_select_indef_add_retry() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -17322,7 +17239,6 @@ fn test_send_from_outbound_msg_select_indef_finish_retry() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -17551,7 +17467,6 @@ fn test_send_from_outbound_msg_select_indef_create_complete_imm() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -17727,7 +17642,6 @@ fn test_send_from_outbound_msg_select_indef_create_complete() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -17948,7 +17862,6 @@ fn test_send_from_outbound_msg_select_indef_add_complete_imm() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -18124,7 +18037,6 @@ fn test_send_from_outbound_msg_select_indef_add_complete() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -18349,7 +18261,6 @@ fn test_send_from_outbound_msg_select_indef_finish_complete_imm() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -18525,7 +18436,6 @@ fn test_send_from_outbound_msg_select_indef_finish_complete() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -18751,7 +18661,6 @@ fn test_send_from_outbound_msg_select_complete_imm() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -18879,7 +18788,6 @@ fn test_send_from_outbound_msg_select_complete() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -19052,7 +18960,6 @@ fn test_send_from_outbound_msg_create_complete_imm() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -19180,7 +19087,6 @@ fn test_send_from_outbound_msg_create_complete() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -19353,7 +19259,6 @@ fn test_send_from_outbound_msg_add_complete_imm() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -19481,7 +19386,6 @@ fn test_send_from_outbound_msg_add_complete() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -19658,7 +19562,6 @@ fn test_send_from_outbound_msg_finish_complete_imm() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -19786,7 +19689,6 @@ fn test_send_from_outbound_msg_finish_complete() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -19973,7 +19875,6 @@ fn test_send_from_outbound_msg_select_complete_imm_create_retry() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -20152,7 +20053,6 @@ fn test_send_from_outbound_msg_select_complete_create_retry() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -20376,7 +20276,6 @@ fn test_send_from_outbound_msg_select_complete_imm_add_retry() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -20559,7 +20458,6 @@ fn test_send_from_outbound_msg_select_complete_add_retry() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -20787,7 +20685,6 @@ fn test_send_from_outbound_msg_select_complete_imm_finish_retry() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -20974,7 +20871,6 @@ fn test_send_from_outbound_msg_select_complete_finish_retry() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -21206,7 +21102,6 @@ fn test_send_from_outbound_msg_create_complete_imm_add_retry() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -21389,7 +21284,6 @@ fn test_send_from_outbound_msg_create_complete_add_retry() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -21617,7 +21511,6 @@ fn test_send_from_outbound_msg_create_complete_imm_finish_retry() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -21804,7 +21697,6 @@ fn test_send_from_outbound_msg_create_complete_finish_retry() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -22036,7 +21928,6 @@ fn test_send_from_outbound_msg_add_complete_imm_finish_retry() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -22223,7 +22114,6 @@ fn test_send_from_outbound_msg_add_complete_finish_retry() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -22458,7 +22348,6 @@ fn test_send_from_outbound_msg_select_complete_imm_create_complete_imm() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -22591,7 +22480,6 @@ fn test_send_from_outbound_msg_select_complete_create_complete_imm() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -22769,7 +22657,6 @@ fn test_send_from_outbound_msg_select_complete_imm_create_complete() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -22947,7 +22834,6 @@ fn test_send_from_outbound_msg_select_complete_create_complete() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -23170,7 +23056,6 @@ fn test_send_from_outbound_msg_select_complete_imm_add_complete_imm() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -23303,7 +23188,6 @@ fn test_send_from_outbound_msg_select_complete_add_complete_imm() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -23481,7 +23365,6 @@ fn test_send_from_outbound_msg_select_complete_imm_add_complete() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -23663,7 +23546,6 @@ fn test_send_from_outbound_msg_select_complete_add_complete() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -23890,7 +23772,6 @@ fn test_send_from_outbound_msg_select_complete_imm_finish_complete_imm() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -24023,7 +23904,6 @@ fn test_send_from_outbound_msg_select_complete_finish_complete_imm() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -24201,7 +24081,6 @@ fn test_send_from_outbound_msg_select_complete_imm_finish_complete() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -24387,7 +24266,6 @@ fn test_send_from_outbound_msg_select_complete_finish_complete() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -24618,7 +24496,6 @@ fn test_send_from_outbound_msg_create_complete_imm_add_complete_imm() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -24751,7 +24628,6 @@ fn test_send_from_outbound_msg_create_complete_add_complete_imm() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -24929,7 +24805,6 @@ fn test_send_from_outbound_msg_create_complete_imm_add_complete() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -25111,7 +24986,6 @@ fn test_send_from_outbound_msg_create_complete_add_complete() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -25338,7 +25212,6 @@ fn test_send_from_outbound_msg_create_complete_imm_finish_complete_imm() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -25471,7 +25344,6 @@ fn test_send_from_outbound_msg_create_complete_finish_complete_imm() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -25649,7 +25521,6 @@ fn test_send_from_outbound_msg_create_complete_imm_finish_complete() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -25835,7 +25706,6 @@ fn test_send_from_outbound_msg_create_complete_finish_complete() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -26066,7 +25936,6 @@ fn test_send_from_outbound_msg_add_complete_imm_finish_complete_imm() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -26199,7 +26068,6 @@ fn test_send_from_outbound_msg_add_complete_finish_complete_imm() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -26381,7 +26249,6 @@ fn test_send_from_outbound_msg_add_complete_imm_finish_complete() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -26567,7 +26434,6 @@ fn test_send_from_outbound_msg_add_complete_finish_complete() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -26801,7 +26667,6 @@ fn test_send_from_outbound_msg_select_complete_imm_create_permanent() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -26932,7 +26797,6 @@ fn test_send_from_outbound_msg_select_complete_create_permanent() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -27108,7 +26972,6 @@ fn test_send_from_outbound_msg_select_complete_imm_add_permanent() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -27239,7 +27102,6 @@ fn test_send_from_outbound_msg_select_complete_add_permanent() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -27415,7 +27277,6 @@ fn test_send_from_outbound_msg_select_complete_imm_finish_permanent() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -27546,7 +27407,6 @@ fn test_send_from_outbound_msg_select_complete_finish_permanent() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -27722,7 +27582,6 @@ fn test_send_from_outbound_msg_create_complete_imm_add_permanent() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -27853,7 +27712,6 @@ fn test_send_from_outbound_msg_create_complete_add_permanent() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -28029,7 +27887,6 @@ fn test_send_from_outbound_msg_create_complete_imm_finish_permanent() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -28160,7 +28017,6 @@ fn test_send_from_outbound_msg_create_complete_finish_permanent() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -28336,7 +28192,6 @@ fn test_send_from_outbound_msg_add_complete_imm_finish_permanent() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -28467,7 +28322,6 @@ fn test_send_from_outbound_msg_add_complete_finish_permanent() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -28642,7 +28496,6 @@ fn test_send_from_outbound_msg_select_permanent() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -28764,7 +28617,6 @@ fn test_send_from_outbound_msg_create_permanent() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -28898,7 +28750,6 @@ fn test_send_from_outbound_msg_create_permanent_retry_abort() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -29076,7 +28927,6 @@ fn test_send_from_outbound_msg_add_permanent() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -29207,7 +29057,6 @@ fn test_send_from_outbound_msg_add_permanent_retry_cancel() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -29393,7 +29242,6 @@ fn test_send_from_outbound_msg_add_permanent_complete_imm_cancel() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -29524,7 +29372,6 @@ fn test_send_from_outbound_msg_add_permanent_complete_cancel() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -29709,7 +29556,6 @@ fn test_send_from_outbound_msg_add_permanent_cancel_permanent() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -29838,7 +29684,6 @@ fn test_send_from_outbound_msg_finish_permanent() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -29969,7 +29814,6 @@ fn test_send_from_outbound_msg_finish_permanent_retry_cancel() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -30159,7 +30003,6 @@ fn test_send_from_outbound_msg_finish_permanent_complete_imm_cancel() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -30290,7 +30133,6 @@ fn test_send_from_outbound_msg_finish_permanent_complete_cancel() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
@@ -30479,7 +30321,6 @@ fn test_send_from_outbound_msg_finish_permanent_cancel_permanent() {
     let poll = Poll::new().expect("Expected success");
     let waker =
         Waker::new(poll.registry(), Token(0)).expect("Expected success");
-    let waker = Arc::new(waker);
     let notify = Notify::new(waker);
     let proto: LargeObjProto<_, _, _, _, TestLargeObjProtoTypes<_>> =
         LargeObjProto::create(
