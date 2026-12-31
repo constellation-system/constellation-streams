@@ -1,4 +1,4 @@
-// Copyright © 2024-25 The Johns Hopkins Applied Physics Laboratory LLC.
+// Copyright © 2024-26 The Johns Hopkins Applied Physics Laboratory LLC.
 //
 // This program is free software: you can redistribute it and/or
 // modify it under the terms of the GNU Affero General Public License,
@@ -19,84 +19,149 @@
 //! Low-level streams from low-level I/O traits and codecs.
 //!
 //! This module provides implementations of the stream interfaces for
-//! combinations of low-level I/O ([Read] and [Write]) instances
-//! together with [DatagramCodec]s.  This provides the base-level
+//! combinations of low-level I/O ([`Read`] and [`Write`]) instances
+//! together with [`DatagramCodec`]s.  This provides the base-level
 //! implementations of private unicast streams.
 use std::convert::Infallible;
 use std::fmt::Display;
 use std::fmt::Formatter;
 use std::io::Error;
+use std::io::ErrorKind;
 use std::io::Read;
 use std::io::Write;
 use std::marker::PhantomData;
-use std::sync::Arc;
-use std::sync::Condvar;
 use std::time::Instant;
 
 use constellation_auth::cred::Credentials;
+use constellation_common::codec::BytestreamDecoder;
+use constellation_common::codec::BytestreamEncoder;
 use constellation_common::codec::DatagramCodec;
+use constellation_common::codec::Decoder;
+use constellation_common::codec::Encoder;
+use constellation_common::error::CodecStreamError;
 use constellation_common::error::ErrorScope;
+use constellation_common::error::RecoverableError;
 use constellation_common::error::ScopedError;
+use constellation_common::hashid::HashAlgo;
+use constellation_common::retry::RetryIndefResult;
 use constellation_common::retry::RetryResult;
 use log::error;
 
-use crate::error::BatchError;
 use crate::error::ErrorReportInfo;
 use crate::frags::OutboundFrags;
 use crate::large_obj::LargeObjDataError;
+use crate::large_obj::LargeObjID;
 use crate::large_obj::LargeObjMsg;
 use crate::large_obj::LargeObjMsgCodec;
 use crate::large_obj::LargeObjMsgEncodeError;
-use crate::stream::ConcurrentStream;
+use crate::stream::LargeObjOfferStream;
 use crate::stream::LargeObjStream;
+use crate::stream::NullPullStreams;
+use crate::stream::Parties;
 use crate::stream::PullStream;
+use crate::stream::PullStreamsOutput;
 use crate::stream::PushStream;
 use crate::stream::PushStreamAdd;
 use crate::stream::PushStreamPartyID;
 use crate::stream::PushStreamPrivate;
 use crate::stream::PushStreamPrivateSingle;
 
-/// Private unicast stream built from a [Read]/[Write] instance and a
-/// [DatagramCodec].
+/// Private unicast stream built from a [`Read`]/[`Write`] instance and an
+/// [`Encoder`]/[`Decoder`].
 ///
 /// This represents a private unicast stream that directly encodes and
 /// sends messages.  This instance performs no batching at all, and
 /// will ignore all batching-related API calls.  It will immediately
 /// encode and send messages when its implementation of
-/// [add](PushStreamAdd::add) is called.
-pub struct DatagramCodecStream<Msg, Stream, Codec: DatagramCodec<Msg> + Send> {
-    msg: PhantomData<Msg>,
-    /// Codec to use.
-    codec: Codec,
+/// [`add`](PushStreamAdd::add) is called.
+///
+/// This stream is typically used with underlying channels that
+/// support a datagram-type interface.
+///
+/// # Type Parameters
+///
+/// - `OutMsg`: Type of outbound messages.
+///
+/// - `InMsg`: Type of inbound messages.
+///
+/// - `IO`: Type of the low-level [`Read`]/[`Write`] instance.
+///
+/// - `Enc`: Type of [`Encoder`]s used for outbound messages.
+///
+/// - `Dec`: Type of [`Decoder`]s used for inbound messages.
+pub struct DatagramCodecStream<OutMsg, InMsg, IO, Enc, Dec> {
+    outmsg: PhantomData<OutMsg>,
+    inmsg: PhantomData<InMsg>,
+    /// Encoder to use.
+    encoder: Enc,
+    /// Decoder to use.
+    decoder: Dec,
     /// Low-level IO stream.
-    stream: Stream
+    io: IO
 }
 
-/// Errors that can occur when sending a message.
-pub enum DatagramCodecStreamError<Codec, IO> {
-    /// Error occurred when encoding or decoding the message.
-    Codec {
-        /// Error while encoding or decoding the message.
-        codec: Codec
-    },
-    /// I/O level error occurred.
-    IO {
-        /// Error while writing to the I/O object.
-        err: IO
-    }
+/// Private unicast stream built from a [`Read`]/[`Write`] instance and a
+/// [`BytestreamEncoder`]/[`BytestreamDecoder`].
+///
+/// This represents a private unicast stream that directly encodes and
+/// sends messages.  This instance performs no batching at all, and
+/// will ignore all batching-related API calls.  It will immediately
+/// encode and send messages when its implementation of
+/// [`add`](PushStreamAdd::add) is called.
+///
+/// This stream is typically used with underlying channels that
+/// support a stream-type interface.
+///
+/// # Type Parameters
+///
+/// - `OutMsg`: Type of outbound messages.
+///
+/// - `InMsg`: Type of inbound messages.
+///
+/// - `IO`: Type of the low-level [`Read`]/[`Write`] instance.
+///
+/// - `Enc`: Type of [`Encoder`]s used for outbound messages.
+///
+/// - `Dec`: Type of [`Decoder`]s used for inbound messages.
+pub struct BytestreamCodecStream<OutMsg, InMsg, IO, Enc, Dec> {
+    outmsg: PhantomData<OutMsg>,
+    inmsg: PhantomData<InMsg>,
+    /// Encoder to use.
+    encoder: Enc,
+    /// Decoder to use.
+    decoder: Dec,
+    /// Low-level IO stream.
+    io: IO
 }
 
 /// Errors that can occur when sending an object fragment.
-pub enum DatagramCodecFragError<Codec, IO> {
+///
+/// # Type Parameters
+///
+/// - `Stream`: Type of low-level I/O errors.
+#[derive(Debug)]
+pub enum DatagramCodecFragError<Stream> {
+    /// An error occurred in the framgent logic.
     Frag {
+        /// Error that occurred in the fragment logic.
         err: LargeObjDataError
     },
+    /// An error occurred in the lower-level stream.
     Stream {
-        err: DatagramCodecStreamError<Codec, IO>
+        /// The error that occurred in the lower-level stream.
+        err: Stream
     }
 }
 
-impl<Codec, IO, T> ErrorReportInfo<T> for DatagramCodecFragError<Codec, IO>
+/// Placeholder type for batch IDs on [`DatagramCodecStream`] and
+/// [`BytestreamCodecStream`].
+///
+/// This contains no information, as [`DatagramCodecStream`] and
+/// [`BytestreamCodecStream`] do not actually create batches.
+#[derive(Clone, Debug, Default, Eq, Hash, PartialEq, PartialOrd)]
+pub struct CodecBatchID;
+
+impl<Codec, T> ErrorReportInfo<T> for DatagramCodecFragError<Codec>
 where
     Codec: ErrorReportInfo<T>
 {
@@ -110,23 +175,9 @@ where
     }
 }
 
-impl<Codec, IO, T> ErrorReportInfo<T> for DatagramCodecStreamError<Codec, IO>
+impl<Codec> ScopedError for DatagramCodecFragError<Codec>
 where
-    Codec: ErrorReportInfo<T>
-{
-    #[inline]
-    fn report_info(&self) -> Option<T> {
-        if let DatagramCodecStreamError::Codec { codec } = self {
-            codec.report_info()
-        } else {
-            None
-        }
-    }
-}
-
-impl<Codec, IO> ScopedError for DatagramCodecFragError<Codec, IO>
-where
-    IO: ScopedError
+    Codec: ScopedError
 {
     #[inline]
     fn scope(&self) -> ErrorScope {
@@ -137,38 +188,96 @@ where
     }
 }
 
-impl<Codec, IO> ScopedError for DatagramCodecStreamError<Codec, IO>
+impl<OutMsg, InMsg, IO, Enc, Dec>
+    BytestreamCodecStream<OutMsg, InMsg, IO, Enc, Dec>
 where
-    IO: ScopedError
+    IO: Write
 {
+    /// Create a `BytestreamCodecStream` from its components.
+    ///
+    /// # Parameters
+    ///
+    /// - `encoder`: The [`Encoder`] to use.
+    ///
+    /// - `decoder`: The [`Decoder`] to use.
+    ///
+    /// - `io`: The low-level I/O object to use.
     #[inline]
-    fn scope(&self) -> ErrorScope {
-        match self {
-            DatagramCodecStreamError::Codec { .. } => ErrorScope::Msg,
-            DatagramCodecStreamError::IO { err } => err.scope()
+    pub fn create(
+        encoder: Enc,
+        decoder: Dec,
+        io: IO
+    ) -> Self {
+        BytestreamCodecStream {
+            outmsg: PhantomData,
+            inmsg: PhantomData,
+            encoder: encoder,
+            decoder: decoder,
+            io: io
         }
     }
-}
 
-impl<Msg, Stream, Codec> ConcurrentStream
-    for DatagramCodecStream<Msg, Stream, Codec>
-where
-    Codec: DatagramCodec<Msg> + Send,
-    Stream: ConcurrentStream
-{
+    /// Get a reference to the underlying I/O object.
     #[inline]
-    fn condvar(&self) -> Arc<Condvar> {
-        self.stream.condvar()
+    pub fn inner(&self) -> &IO {
+        &self.io
+    }
+
+    /// Decompose this into the underlying I/O object.
+    #[inline]
+    pub fn into_inner(self) -> IO {
+        self.io
     }
 }
 
-impl<Frag, Stream> BatchError for DatagramCodecFragError<Frag, Stream>
+impl<OutMsg, InMsg, IO, Enc, Dec>
+    DatagramCodecStream<OutMsg, InMsg, IO, Enc, Dec>
 where
-    Frag: Display,
-    Stream: BatchError
+    IO: Write
 {
-    type Completable = DatagramCodecFragError<Infallible, Stream::Completable>;
-    type Permanent = DatagramCodecFragError<Frag, Stream::Permanent>;
+    /// Create a `BytestreamCodecStream` from its components.
+    ///
+    /// # Parameters
+    ///
+    /// - `encoder`: The [`Encoder`] to use.
+    ///
+    /// - `decoder`: The [`Decoder`] to use.
+    ///
+    /// - `io`: The low-level I/O object to use.
+    #[inline]
+    pub fn create(
+        encoder: Enc,
+        decoder: Dec,
+        io: IO
+    ) -> Self {
+        DatagramCodecStream {
+            outmsg: PhantomData,
+            inmsg: PhantomData,
+            encoder: encoder,
+            decoder: decoder,
+            io: io
+        }
+    }
+
+    /// Get a reference to the underlying I/O object.
+    #[inline]
+    pub fn inner(&self) -> &IO {
+        &self.io
+    }
+
+    /// Decompose this into the underlying I/O object.
+    #[inline]
+    pub fn into_inner(self) -> IO {
+        self.io
+    }
+}
+
+impl<Stream> RecoverableError for DatagramCodecFragError<Stream>
+where
+    Stream: RecoverableError
+{
+    type Completable = DatagramCodecFragError<Stream::Completable>;
+    type Permanent = DatagramCodecFragError<Stream::Permanent>;
 
     #[inline]
     fn split(self) -> (Option<Self::Completable>, Option<Self::Permanent>) {
@@ -190,73 +299,40 @@ where
     }
 }
 
-impl<Encode, Write> BatchError for DatagramCodecStreamError<Encode, Write>
+impl<OutMsg, InMsg, IO, Enc, Dec> Credentials
+    for BytestreamCodecStream<OutMsg, InMsg, IO, Enc, Dec>
 where
-    Encode: Display,
-    Write: BatchError
+    IO: Credentials
 {
-    type Completable = DatagramCodecStreamError<Infallible, Write::Completable>;
-    type Permanent = DatagramCodecStreamError<Encode, Write::Permanent>;
-
-    #[inline]
-    fn split(self) -> (Option<Self::Completable>, Option<Self::Permanent>) {
-        match self {
-            DatagramCodecStreamError::Codec { codec } => {
-                (None, Some(DatagramCodecStreamError::Codec { codec }))
-            }
-            DatagramCodecStreamError::IO { err } => {
-                let (completable, permanent) = err.split();
-
-                (
-                    completable
-                        .map(|res| DatagramCodecStreamError::IO { err: res }),
-                    permanent
-                        .map(|res| DatagramCodecStreamError::IO { err: res })
-                )
-            }
-        }
-    }
-}
-
-impl<Msg, Stream, Codec> DatagramCodecStream<Msg, Stream, Codec>
-where
-    Stream: Write,
-    Codec: DatagramCodec<Msg> + Send
-{
-    #[inline]
-    pub fn create(
-        codec: Codec,
-        stream: Stream
-    ) -> Self {
-        DatagramCodecStream {
-            msg: PhantomData,
-            codec: codec,
-            stream: stream
-        }
-    }
-}
-
-impl<Msg, Stream, Codec> Credentials for DatagramCodecStream<Msg, Stream, Codec>
-where
-    Stream: Credentials,
-    Codec: DatagramCodec<Msg> + Send
-{
-    type Cred = Stream::Cred;
-    type CredError = Stream::CredError;
+    type Cred = IO::Cred;
+    type CredError = IO::CredError;
 
     #[inline]
     fn creds(&self) -> Result<Option<Self::Cred>, Self::CredError> {
-        self.stream.creds()
+        self.io.creds()
     }
 }
 
-impl<Ctx, Msg, Stream, Codec> PushStream<Ctx>
-    for DatagramCodecStream<Msg, Stream, Codec>
+impl<OutMsg, InMsg, IO, Enc, Dec> Credentials
+    for DatagramCodecStream<OutMsg, InMsg, IO, Enc, Dec>
 where
-    Stream: Write,
-    Codec: DatagramCodec<Msg> + Send
+    IO: Credentials
 {
-    type BatchID = ();
+    type Cred = IO::Cred;
+    type CredError = IO::CredError;
+
+    #[inline]
+    fn creds(&self) -> Result<Option<Self::Cred>, Self::CredError> {
+        self.io.creds()
+    }
+}
+
+impl<Ctx, OutMsg, InMsg, IO, Enc, Dec> PushStream<Ctx>
+    for BytestreamCodecStream<OutMsg, InMsg, IO, Enc, Dec>
+where
+    IO: Write
+{
+    type BatchID = CodecBatchID;
     type CancelBatchError = Infallible;
     type CancelBatchRetry = Infallible;
     type FinishBatchError = Infallible;
@@ -299,7 +375,7 @@ where
         _ctx: &mut Ctx,
         _flags: &mut Self::StreamFlags,
         _batch: &Self::BatchID,
-        _err: <Self::FinishBatchError as BatchError>::Completable
+        _err: <Self::FinishBatchError as RecoverableError>::Completable
     ) -> Result<RetryResult<(), Self::FinishBatchRetry>, Self::FinishBatchError>
     {
         error!(target: "datagram-codec-stream",
@@ -340,7 +416,7 @@ where
         _ctx: &mut Ctx,
         _flags: &mut Self::StreamFlags,
         _batch: &Self::BatchID,
-        _err: <Self::CancelBatchError as BatchError>::Completable
+        _err: <Self::CancelBatchError as RecoverableError>::Completable
     ) -> Result<RetryResult<(), Self::CancelBatchRetry>, Self::CancelBatchError>
     {
         error!(target: "datagram-codec-stream",
@@ -361,33 +437,152 @@ where
     }
 }
 
-impl<Msg, Stream, Codec> PushStreamPartyID
-    for DatagramCodecStream<Msg, Stream, Codec>
+impl<Ctx, OutMsg, InMsg, IO, Enc, Dec> PushStream<Ctx>
+    for DatagramCodecStream<OutMsg, InMsg, IO, Enc, Dec>
 where
-    Stream: Write,
-    Codec: DatagramCodec<Msg> + Send
+    Enc: DatagramCodec<OutMsg> + Encoder<OutMsg>,
+    IO: Write
+{
+    type BatchID = CodecBatchID;
+    type CancelBatchError = Infallible;
+    type CancelBatchRetry = Infallible;
+    type FinishBatchError = Infallible;
+    type FinishBatchRetry = Infallible;
+    type ReportError = Infallible;
+    type StreamFlags = ();
+
+    #[inline]
+    fn empty_flags_with_capacity(_size: usize) -> Self::StreamFlags {}
+
+    #[inline]
+    fn finish_batch(
+        &mut self,
+        _ctx: &mut Ctx,
+        _flags: &mut Self::StreamFlags,
+        _batch: &Self::BatchID
+    ) -> Result<RetryResult<(), Self::FinishBatchRetry>, Self::FinishBatchError>
+    {
+        Ok(RetryResult::Success(()))
+    }
+
+    #[inline]
+    fn retry_finish_batch(
+        &mut self,
+        _ctx: &mut Ctx,
+        _flags: &mut Self::StreamFlags,
+        _batch: &Self::BatchID,
+        _retry: Self::FinishBatchRetry
+    ) -> Result<RetryResult<(), Self::FinishBatchRetry>, Self::FinishBatchError>
+    {
+        error!(target: "datagram-codec-stream",
+               "should never call retry_finish_batch");
+
+        Ok(RetryResult::Success(()))
+    }
+
+    #[inline]
+    fn complete_finish_batch(
+        &mut self,
+        _ctx: &mut Ctx,
+        _flags: &mut Self::StreamFlags,
+        _batch: &Self::BatchID,
+        _err: <Self::FinishBatchError as RecoverableError>::Completable
+    ) -> Result<RetryResult<(), Self::FinishBatchRetry>, Self::FinishBatchError>
+    {
+        error!(target: "datagram-codec-stream",
+               "should never call complete_finish_batch");
+
+        Ok(RetryResult::Success(()))
+    }
+
+    #[inline]
+    fn cancel_batch(
+        &mut self,
+        _ctx: &mut Ctx,
+        _flags: &mut Self::StreamFlags,
+        _batch: &Self::BatchID
+    ) -> Result<RetryResult<(), Self::CancelBatchRetry>, Self::CancelBatchError>
+    {
+        Ok(RetryResult::Success(()))
+    }
+
+    #[inline]
+    fn retry_cancel_batch(
+        &mut self,
+        _ctx: &mut Ctx,
+        _flags: &mut Self::StreamFlags,
+        _batch: &Self::BatchID,
+        _retry: Self::CancelBatchRetry
+    ) -> Result<RetryResult<(), Self::CancelBatchRetry>, Self::CancelBatchError>
+    {
+        error!(target: "datagram-codec-stream",
+               "should never call retry_cancel_batch");
+
+        Ok(RetryResult::Success(()))
+    }
+
+    #[inline]
+    fn complete_cancel_batch(
+        &mut self,
+        _ctx: &mut Ctx,
+        _flags: &mut Self::StreamFlags,
+        _batch: &Self::BatchID,
+        _err: <Self::CancelBatchError as RecoverableError>::Completable
+    ) -> Result<RetryResult<(), Self::CancelBatchRetry>, Self::CancelBatchError>
+    {
+        error!(target: "datagram-codec-stream",
+               "should never call complete_cancel_batch");
+
+        Ok(RetryResult::Success(()))
+    }
+
+    #[inline]
+    fn cancel_batches(&mut self) {}
+
+    #[inline]
+    fn report_failure(
+        &mut self,
+        _batch: &Self::BatchID
+    ) -> Result<(), Self::ReportError> {
+        Ok(())
+    }
+}
+
+impl<OutMsg, InMsg, IO, Enc, Dec> PushStreamPartyID
+    for BytestreamCodecStream<OutMsg, InMsg, IO, Enc, Dec>
+where
+    IO: Write
 {
     type PartyID = ();
 }
 
-impl<Ctx, Msg, Stream, Codec> PushStreamAdd<Msg, Ctx>
-    for DatagramCodecStream<Msg, Stream, Codec>
+impl<OutMsg, InMsg, IO, Enc, Dec> PushStreamPartyID
+    for DatagramCodecStream<OutMsg, InMsg, IO, Enc, Dec>
 where
-    Stream: Write,
-    Codec: DatagramCodec<Msg> + Send
+    IO: Write
 {
-    type AddError = DatagramCodecStreamError<Codec::EncodeError, Error>;
+    type PartyID = ();
+}
+
+impl<Ctx, OutMsg, InMsg, IO, Enc, Dec> PushStreamAdd<OutMsg, Ctx>
+    for BytestreamCodecStream<OutMsg, InMsg, IO, Enc, Dec>
+where
+    Enc: BytestreamEncoder<OutMsg>,
+    Enc::StreamEncodeError: RecoverableError,
+    IO: Write
+{
+    type AddError = Enc::StreamEncodeError;
     type AddRetry = Infallible;
 
     #[inline]
     fn add(
         &mut self,
-        ctx: &mut Ctx,
+        _ctx: &mut Ctx,
         _flags: &mut Self::StreamFlags,
-        msg: &Msg,
+        msg: &OutMsg,
         _batch: &Self::BatchID
     ) -> Result<RetryResult<(), Self::AddRetry>, Self::AddError> {
-        self.push(ctx, msg)
+        self.push_stream(msg)
     }
 
     #[inline]
@@ -395,7 +590,7 @@ where
         &mut self,
         ctx: &mut Ctx,
         flags: &mut Self::StreamFlags,
-        msg: &Msg,
+        msg: &OutMsg,
         batch: &Self::BatchID,
         _retry: Self::AddRetry
     ) -> Result<RetryResult<(), Self::AddRetry>, Self::AddError> {
@@ -410,19 +605,79 @@ where
         &mut self,
         ctx: &mut Ctx,
         flags: &mut Self::StreamFlags,
-        msg: &Msg,
+        msg: &OutMsg,
         batch: &Self::BatchID,
-        _err: <Self::AddError as BatchError>::Completable
+        _err: <Self::AddError as RecoverableError>::Completable
     ) -> Result<RetryResult<(), Self::AddRetry>, Self::AddError> {
         self.add(ctx, flags, msg, batch)
     }
 }
 
-impl<Ctx, Msg, Stream, Codec> PushStreamPrivate<Ctx>
-    for DatagramCodecStream<Msg, Stream, Codec>
+impl<Ctx, OutMsg, InMsg, IO, Enc, Dec> PushStreamAdd<OutMsg, Ctx>
+    for DatagramCodecStream<OutMsg, InMsg, IO, Enc, Dec>
 where
-    Stream: Write,
-    Codec: DatagramCodec<Msg> + Send
+    Enc: DatagramCodec<OutMsg> + Encoder<OutMsg>,
+    IO: Write
+{
+    type AddError = CodecStreamError<Enc::EncodeError, Error>;
+    type AddRetry = Infallible;
+
+    #[inline]
+    fn add(
+        &mut self,
+        _ctx: &mut Ctx,
+        _flags: &mut Self::StreamFlags,
+        msg: &OutMsg,
+        _batch: &Self::BatchID
+    ) -> Result<RetryResult<(), Self::AddRetry>, Self::AddError> {
+        self.push_datagram(msg)
+    }
+
+    #[inline]
+    fn retry_add(
+        &mut self,
+        ctx: &mut Ctx,
+        flags: &mut Self::StreamFlags,
+        msg: &OutMsg,
+        batch: &Self::BatchID,
+        _retry: Self::AddRetry
+    ) -> Result<RetryResult<(), Self::AddRetry>, Self::AddError> {
+        error!(target: "datagram-codec-stream",
+               "should never call retry_add");
+
+        self.add(ctx, flags, msg, batch)
+    }
+
+    #[inline]
+    fn complete_add(
+        &mut self,
+        ctx: &mut Ctx,
+        flags: &mut Self::StreamFlags,
+        msg: &OutMsg,
+        batch: &Self::BatchID,
+        _err: <Self::AddError as RecoverableError>::Completable
+    ) -> Result<RetryResult<(), Self::AddRetry>, Self::AddError> {
+        self.add(ctx, flags, msg, batch)
+    }
+}
+
+impl<OutMsg, InMsg, IO, Enc, Dec> PullStreamsOutput
+    for BytestreamCodecStream<OutMsg, InMsg, IO, Enc, Dec>
+{
+    type PullStreams = NullPullStreams<()>;
+}
+
+impl<OutMsg, InMsg, IO, Enc, Dec> PullStreamsOutput
+    for DatagramCodecStream<OutMsg, InMsg, IO, Enc, Dec>
+{
+    type PullStreams = NullPullStreams<()>;
+}
+
+impl<Ctx, OutMsg, InMsg, IO, Enc, Dec> PushStreamPrivate<Ctx>
+    for BytestreamCodecStream<OutMsg, InMsg, IO, Enc, Dec>
+where
+    Enc: BytestreamEncoder<OutMsg>,
+    IO: Write
 {
     type AbortBatchRetry = Infallible;
     type CreateBatchError = Infallible;
@@ -448,9 +703,11 @@ where
         &mut self,
         _ctx: &mut Ctx,
         _selections: &mut Self::Selections
-    ) -> Result<RetryResult<Self::BatchID, Self::SelectRetry>, Self::SelectError>
-    {
-        Ok(RetryResult::Success(()))
+    ) -> (
+        Result<RetryIndefResult<(), Self::SelectRetry>, Self::SelectError>,
+        Option<NullPullStreams<()>>
+    ) {
+        (Ok(RetryIndefResult::Success(())), None)
     }
 
     #[inline]
@@ -459,8 +716,10 @@ where
         ctx: &mut Ctx,
         selections: &mut Self::Selections,
         _retry: Self::SelectRetry
-    ) -> Result<RetryResult<Self::BatchID, Self::SelectRetry>, Self::SelectError>
-    {
+    ) -> (
+        Result<RetryIndefResult<(), Self::SelectRetry>, Self::SelectError>,
+        Option<NullPullStreams<()>>
+    ) {
         error!(target: "datagram-codec-stream",
                "should never call retry_select");
 
@@ -472,9 +731,11 @@ where
         &mut self,
         ctx: &mut Ctx,
         selections: &mut Self::Selections,
-        _err: <Self::SelectError as BatchError>::Completable
-    ) -> Result<RetryResult<Self::BatchID, Self::SelectRetry>, Self::SelectError>
-    {
+        _err: <Self::SelectError as RecoverableError>::Completable
+    ) -> (
+        Result<RetryIndefResult<(), Self::SelectRetry>, Self::SelectError>,
+        Option<NullPullStreams<()>>
+    ) {
         error!(target: "datagram-codec-stream",
                "should never call complete_select");
 
@@ -491,7 +752,7 @@ where
         RetryResult<Self::BatchID, Self::CreateBatchRetry>,
         Self::CreateBatchError
     > {
-        Ok(RetryResult::Success(()))
+        Ok(RetryResult::Success(CodecBatchID))
     }
 
     #[inline]
@@ -500,7 +761,7 @@ where
         ctx: &mut Ctx,
         batches: &mut Self::StartBatchStreamBatches,
         selections: &Self::Selections,
-        _retry: Self::StartBatchRetry
+        _retry: Self::CreateBatchRetry
     ) -> Result<
         RetryResult<Self::BatchID, Self::CreateBatchRetry>,
         Self::CreateBatchError
@@ -517,7 +778,7 @@ where
         ctx: &mut Ctx,
         batches: &mut Self::StartBatchStreamBatches,
         selections: &Self::Selections,
-        _err: <Self::CreateBatchError as BatchError>::Completable
+        _err: <Self::CreateBatchError as RecoverableError>::Completable
     ) -> Result<
         RetryResult<Self::BatchID, Self::CreateBatchRetry>,
         Self::CreateBatchError
@@ -532,11 +793,14 @@ where
     fn start_batch(
         &mut self,
         _ctx: &mut Ctx
-    ) -> Result<
-        RetryResult<Self::BatchID, Self::StartBatchRetry>,
-        Self::StartBatchError
-    > {
-        Ok(RetryResult::Success(()))
+    ) -> (
+        Result<
+            RetryIndefResult<Self::BatchID, Self::StartBatchRetry>,
+            Self::StartBatchError
+        >,
+        Option<NullPullStreams<()>>
+    ) {
+        (Ok(RetryIndefResult::Success(CodecBatchID)), None)
     }
 
     #[inline]
@@ -544,10 +808,13 @@ where
         &mut self,
         ctx: &mut Ctx,
         _retry: Self::StartBatchRetry
-    ) -> Result<
-        RetryResult<Self::BatchID, Self::StartBatchRetry>,
-        Self::StartBatchError
-    > {
+    ) -> (
+        Result<
+            RetryIndefResult<Self::BatchID, Self::StartBatchRetry>,
+            Self::StartBatchError
+        >,
+        Option<NullPullStreams<()>>
+    ) {
         error!(target: "datagram-codec-stream",
                "should never call retry_start_batch");
 
@@ -558,11 +825,14 @@ where
     fn complete_start_batch(
         &mut self,
         ctx: &mut Ctx,
-        _err: <Self::StartBatchError as BatchError>::Completable
-    ) -> Result<
-        RetryResult<Self::BatchID, Self::StartBatchRetry>,
-        Self::StartBatchError
-    > {
+        _err: <Self::StartBatchError as RecoverableError>::Completable
+    ) -> (
+        Result<
+            RetryIndefResult<Self::BatchID, Self::StartBatchRetry>,
+            Self::StartBatchError
+        >,
+        Option<NullPullStreams<()>>
+    ) {
         error!(target: "datagram-codec-stream",
                "should never call complete_start_batch");
 
@@ -574,7 +844,7 @@ where
         &mut self,
         _ctx: &mut Ctx,
         _flags: &mut Self::StreamFlags,
-        _err: <Self::StartBatchError as BatchError>::Completable
+        _err: <Self::StartBatchError as RecoverableError>::Permanent
     ) -> RetryResult<(), Self::AbortBatchRetry> {
         RetryResult::Success(())
     }
@@ -593,69 +863,285 @@ where
     }
 }
 
-impl<Msg, Stream, Codec> PullStream<Msg>
-    for DatagramCodecStream<Msg, Stream, Codec>
+impl<Ctx, OutMsg, InMsg, IO, Enc, Dec> PushStreamPrivate<Ctx>
+    for DatagramCodecStream<OutMsg, InMsg, IO, Enc, Dec>
 where
-    Stream: Read,
-    Codec: DatagramCodec<Msg> + Send
+    Enc: DatagramCodec<OutMsg> + Encoder<OutMsg>,
+    IO: Write
 {
-    type PullError = DatagramCodecStreamError<Codec::DecodeError, Error>;
+    type AbortBatchRetry = Infallible;
+    type CreateBatchError = Infallible;
+    type CreateBatchRetry = Infallible;
+    type SelectError = Infallible;
+    type SelectRetry = Infallible;
+    type Selections = ();
+    type StartBatchError = Infallible;
+    type StartBatchRetry = Infallible;
+    type StartBatchStreamBatches = ();
 
-    fn pull(&mut self) -> Result<Msg, Self::PullError> {
-        // ISSUE #4: avoid creating arrays like this
-        let mut buf = vec![0; Codec::MAX_BYTES];
+    #[inline]
+    fn empty_selections_with_capacity(_size: usize) -> Self::Selections {}
 
-        let readlen = self
-            .stream
-            .read(&mut buf)
-            .map_err(|err| DatagramCodecStreamError::IO { err: err })?;
+    #[inline]
+    fn empty_batches_with_capacity(
+        _size: usize
+    ) -> Self::StartBatchStreamBatches {
+    }
 
-        self.codec
-            .decode(&buf[..readlen])
-            .map(|(msg, _)| msg)
-            .map_err(|err| DatagramCodecStreamError::Codec { codec: err })
+    #[inline]
+    fn select(
+        &mut self,
+        _ctx: &mut Ctx,
+        _selections: &mut Self::Selections
+    ) -> (
+        Result<RetryIndefResult<(), Self::SelectRetry>, Self::SelectError>,
+        Option<NullPullStreams<()>>
+    ) {
+        (Ok(RetryIndefResult::Success(())), None)
+    }
+
+    #[inline]
+    fn retry_select(
+        &mut self,
+        ctx: &mut Ctx,
+        selections: &mut Self::Selections,
+        _retry: Self::SelectRetry
+    ) -> (
+        Result<RetryIndefResult<(), Self::SelectRetry>, Self::SelectError>,
+        Option<NullPullStreams<()>>
+    ) {
+        error!(target: "datagram-codec-stream",
+               "should never call retry_select");
+
+        self.select(ctx, selections)
+    }
+
+    #[inline]
+    fn complete_select(
+        &mut self,
+        ctx: &mut Ctx,
+        selections: &mut Self::Selections,
+        _err: <Self::SelectError as RecoverableError>::Completable
+    ) -> (
+        Result<RetryIndefResult<(), Self::SelectRetry>, Self::SelectError>,
+        Option<NullPullStreams<()>>
+    ) {
+        error!(target: "datagram-codec-stream",
+               "should never call complete_select");
+
+        self.select(ctx, selections)
+    }
+
+    #[inline]
+    fn create_batch(
+        &mut self,
+        _ctx: &mut Ctx,
+        _batches: &mut Self::StartBatchStreamBatches,
+        _selections: &Self::Selections
+    ) -> Result<
+        RetryResult<Self::BatchID, Self::CreateBatchRetry>,
+        Self::CreateBatchError
+    > {
+        Ok(RetryResult::Success(CodecBatchID))
+    }
+
+    #[inline]
+    fn retry_create_batch(
+        &mut self,
+        ctx: &mut Ctx,
+        batches: &mut Self::StartBatchStreamBatches,
+        selections: &Self::Selections,
+        _retry: Self::CreateBatchRetry
+    ) -> Result<
+        RetryResult<Self::BatchID, Self::CreateBatchRetry>,
+        Self::CreateBatchError
+    > {
+        error!(target: "datagram-codec-stream",
+               "should never call retry_create_batch");
+
+        self.create_batch(ctx, batches, selections)
+    }
+
+    #[inline]
+    fn complete_create_batch(
+        &mut self,
+        ctx: &mut Ctx,
+        batches: &mut Self::StartBatchStreamBatches,
+        selections: &Self::Selections,
+        _err: <Self::CreateBatchError as RecoverableError>::Completable
+    ) -> Result<
+        RetryResult<Self::BatchID, Self::CreateBatchRetry>,
+        Self::CreateBatchError
+    > {
+        error!(target: "datagram-codec-stream",
+               "should never call complete_create_batch");
+
+        self.create_batch(ctx, batches, selections)
+    }
+
+    #[inline]
+    fn start_batch(
+        &mut self,
+        _ctx: &mut Ctx
+    ) -> (
+        Result<
+            RetryIndefResult<Self::BatchID, Self::StartBatchRetry>,
+            Self::StartBatchError
+        >,
+        Option<NullPullStreams<()>>
+    ) {
+        (Ok(RetryIndefResult::Success(CodecBatchID)), None)
+    }
+
+    #[inline]
+    fn retry_start_batch(
+        &mut self,
+        ctx: &mut Ctx,
+        _retry: Self::StartBatchRetry
+    ) -> (
+        Result<
+            RetryIndefResult<Self::BatchID, Self::StartBatchRetry>,
+            Self::StartBatchError
+        >,
+        Option<NullPullStreams<()>>
+    ) {
+        error!(target: "datagram-codec-stream",
+               "should never call retry_start_batch");
+
+        self.start_batch(ctx)
+    }
+
+    #[inline]
+    fn complete_start_batch(
+        &mut self,
+        ctx: &mut Ctx,
+        _err: <Self::StartBatchError as RecoverableError>::Completable
+    ) -> (
+        Result<
+            RetryIndefResult<Self::BatchID, Self::StartBatchRetry>,
+            Self::StartBatchError
+        >,
+        Option<NullPullStreams<()>>
+    ) {
+        error!(target: "datagram-codec-stream",
+               "should never call complete_start_batch");
+
+        self.start_batch(ctx)
+    }
+
+    #[inline]
+    fn abort_start_batch(
+        &mut self,
+        _ctx: &mut Ctx,
+        _flags: &mut Self::StreamFlags,
+        _err: <Self::StartBatchError as RecoverableError>::Permanent
+    ) -> RetryResult<(), Self::AbortBatchRetry> {
+        RetryResult::Success(())
+    }
+
+    #[inline]
+    fn retry_abort_start_batch(
+        &mut self,
+        _ctx: &mut Ctx,
+        _flags: &mut Self::StreamFlags,
+        _retry: Self::AbortBatchRetry
+    ) -> RetryResult<(), Self::AbortBatchRetry> {
+        error!(target: "datagram-codec-stream",
+               "should never call retry_abort_start_batch");
+
+        RetryResult::Success(())
     }
 }
 
-impl<Ctx, Msg, Stream, Codec> PushStreamPrivateSingle<Msg, Ctx>
-    for DatagramCodecStream<Msg, Stream, Codec>
+impl<OutMsg, InMsg, IO, Enc, Dec> PullStream<InMsg>
+    for BytestreamCodecStream<OutMsg, InMsg, IO, Enc, Dec>
 where
-    Stream: Write,
-    Codec: DatagramCodec<Msg> + Send
+    Dec: BytestreamDecoder<InMsg>,
+    IO: Read
+{
+    type PullError = Dec::StreamDecodeError;
+
+    fn pull(&mut self) -> Result<InMsg, Self::PullError> {
+        self.decoder
+            .decode_from_stream(&mut self.io)
+            .map(|(msg, _)| msg)
+    }
+}
+
+impl<OutMsg, InMsg, IO, Enc, Dec> PullStream<InMsg>
+    for DatagramCodecStream<OutMsg, InMsg, IO, Enc, Dec>
+where
+    Dec: DatagramCodec<InMsg> + Decoder<InMsg>,
+    IO: Read
+{
+    type PullError = CodecStreamError<Dec::DecodeError, Error>;
+
+    fn pull(&mut self) -> Result<InMsg, Self::PullError> {
+        // ISSUE #4: avoid creating arrays like this
+        let mut buf = vec![0; Dec::MAX_BYTES];
+
+        let readlen = self
+            .io
+            .read(&mut buf)
+            .map_err(|err| CodecStreamError::IO { err: err })?;
+
+        if readlen != 0 {
+            self.decoder
+                .decode(&buf[..readlen])
+                .map(|(msg, _)| msg)
+                .map_err(|err| CodecStreamError::Codec { err: err })
+        } else {
+            Err(CodecStreamError::IO {
+                err: Error::new(ErrorKind::WouldBlock, "Input exhausted")
+            })
+        }
+    }
+}
+
+impl<Ctx, OutMsg, InMsg, IO, Enc, Dec> PushStreamPrivateSingle<OutMsg, Ctx>
+    for BytestreamCodecStream<OutMsg, InMsg, IO, Enc, Dec>
+where
+    Enc: BytestreamEncoder<OutMsg>,
+    Enc::StreamEncodeError: RecoverableError,
+    IO: Write
 {
     type CancelPushError = Infallible;
     type CancelPushRetry = Infallible;
-    type PushError = DatagramCodecStreamError<Codec::EncodeError, Error>;
+    type PushError = Enc::StreamEncodeError;
     type PushRetry = Infallible;
 
     #[inline]
     fn push(
         &mut self,
         _ctx: &mut Ctx,
-        msg: &Msg
-    ) -> Result<RetryResult<Self::BatchID, Self::PushRetry>, Self::PushError>
-    {
-        // ISSUE #5: Find a way to avoid repeatedly encoding messages
-        // like this
-        let buf = self
-            .codec
-            .encode_to_vec(msg)
-            .map_err(|err| DatagramCodecStreamError::Codec { codec: err })?;
-
-        self.stream
-            .write_all(&buf)
-            .map(RetryResult::Success)
-            .map_err(|err| DatagramCodecStreamError::IO { err: err })
+        msg: &OutMsg
+    ) -> (
+        Result<
+            RetryIndefResult<Self::BatchID, Self::PushRetry>,
+            Self::PushError
+        >,
+        Option<NullPullStreams<()>>
+    ) {
+        (
+            self.push_stream(msg)
+                .map(|_| RetryIndefResult::Success(CodecBatchID)),
+            None
+        )
     }
 
     #[inline]
     fn retry_push(
         &mut self,
         ctx: &mut Ctx,
-        msg: &Msg,
+        msg: &OutMsg,
         _retry: Self::PushRetry
-    ) -> Result<RetryResult<Self::BatchID, Self::PushRetry>, Self::PushError>
-    {
+    ) -> (
+        Result<
+            RetryIndefResult<Self::BatchID, Self::PushRetry>,
+            Self::PushError
+        >,
+        Option<NullPullStreams<()>>
+    ) {
         error!(target: "datagram-codec-stream",
                "should never call retry_push");
 
@@ -666,17 +1152,22 @@ where
     fn complete_push(
         &mut self,
         ctx: &mut Ctx,
-        msg: &Msg,
-        _err: <Self::PushError as BatchError>::Completable
-    ) -> Result<RetryResult<Self::BatchID, Self::PushRetry>, Self::PushError>
-    {
+        msg: &OutMsg,
+        _err: <Self::PushError as RecoverableError>::Completable
+    ) -> (
+        Result<
+            RetryIndefResult<Self::BatchID, Self::PushRetry>,
+            Self::PushError
+        >,
+        Option<NullPullStreams<()>>
+    ) {
         self.push(ctx, msg)
     }
 
     fn cancel_push(
         &mut self,
         _ctx: &mut Ctx,
-        _err: <Self::PushError as BatchError>::Permanent
+        _err: <Self::PushError as RecoverableError>::Permanent
     ) -> Result<RetryResult<(), Self::CancelPushRetry>, Self::CancelPushError>
     {
         Ok(RetryResult::Success(()))
@@ -697,7 +1188,7 @@ where
     fn complete_cancel_push(
         &mut self,
         _ctx: &mut Ctx,
-        _err: <Self::CancelPushError as BatchError>::Completable
+        _err: <Self::CancelPushError as RecoverableError>::Completable
     ) -> Result<RetryResult<(), Self::CancelPushRetry>, Self::CancelPushError>
     {
         error!(target: "datagram-codec-stream",
@@ -707,58 +1198,366 @@ where
     }
 }
 
-impl<Ctx, ObjID, Stream> LargeObjStream<ObjID, Ctx>
-    for DatagramCodecStream<LargeObjMsg, Stream, LargeObjMsgCodec>
+impl<Ctx, OutMsg, InMsg, IO, Enc, Dec> PushStreamPrivateSingle<OutMsg, Ctx>
+    for DatagramCodecStream<OutMsg, InMsg, IO, Enc, Dec>
 where
-    ObjID: Into<usize>,
-    Stream: Write
+    Enc: DatagramCodec<OutMsg> + Encoder<OutMsg>,
+    IO: Write
 {
-    type Frags = OutboundFrags;
-    type PushFragError = DatagramCodecFragError<LargeObjMsgEncodeError, Error>;
-    type PushFragRetry = Instant;
+    type CancelPushError = Infallible;
+    type CancelPushRetry = Infallible;
+    type PushError = CodecStreamError<Enc::EncodeError, Error>;
+    type PushRetry = Infallible;
 
-    fn push_frag(
+    #[inline]
+    fn push(
         &mut self,
-        ctx: &mut Ctx,
-        id: ObjID,
-        frags: &mut Self::Frags
-    ) -> Result<RetryResult<(), Self::PushFragRetry>, Self::PushFragError> {
-        LargeObjMsg::frags(frags, id.into(), 1024)
-            .map_err(|err| DatagramCodecFragError::Frag { err: err })?
-            .map_ok(|msg| {
-                self.push(ctx, &msg).map_err(|err| {
-                    DatagramCodecFragError::Stream { err: err }
-                })?;
-
-                Ok(())
-            })
+        _ctx: &mut Ctx,
+        msg: &OutMsg
+    ) -> (
+        Result<
+            RetryIndefResult<Self::BatchID, Self::PushRetry>,
+            Self::PushError
+        >,
+        Option<NullPullStreams<()>>
+    ) {
+        (
+            self.push_datagram(msg)
+                .map(|_| RetryIndefResult::Success(CodecBatchID)),
+            None
+        )
     }
 
-    fn retry_push_frag(
+    #[inline]
+    fn retry_push(
         &mut self,
         ctx: &mut Ctx,
-        id: ObjID,
-        frags: &mut Self::Frags,
-        _retry: Self::PushFragRetry
-    ) -> Result<RetryResult<(), Self::PushFragRetry>, Self::PushFragError> {
-        self.push_frag(ctx, id, frags)
+        msg: &OutMsg,
+        _retry: Self::PushRetry
+    ) -> (
+        Result<
+            RetryIndefResult<Self::BatchID, Self::PushRetry>,
+            Self::PushError
+        >,
+        Option<NullPullStreams<()>>
+    ) {
+        error!(target: "datagram-codec-stream",
+               "should never call retry_push");
+
+        self.push(ctx, msg)
     }
 
-    fn complete_push_frag(
+    #[inline]
+    fn complete_push(
         &mut self,
         ctx: &mut Ctx,
-        id: ObjID,
-        frags: &mut Self::Frags,
-        _err: <Self::PushFragError as BatchError>::Completable
-    ) -> Result<RetryResult<(), Self::PushFragRetry>, Self::PushFragError> {
-        self.push_frag(ctx, id, frags)
+        msg: &OutMsg,
+        _err: <Self::PushError as RecoverableError>::Completable
+    ) -> (
+        Result<
+            RetryIndefResult<Self::BatchID, Self::PushRetry>,
+            Self::PushError
+        >,
+        Option<NullPullStreams<()>>
+    ) {
+        self.push(ctx, msg)
+    }
+
+    fn cancel_push(
+        &mut self,
+        _ctx: &mut Ctx,
+        _err: <Self::PushError as RecoverableError>::Permanent
+    ) -> Result<RetryResult<(), Self::CancelPushRetry>, Self::CancelPushError>
+    {
+        Ok(RetryResult::Success(()))
+    }
+
+    fn retry_cancel_push(
+        &mut self,
+        _ctx: &mut Ctx,
+        _retry: Self::CancelPushRetry
+    ) -> Result<RetryResult<(), Self::CancelPushRetry>, Self::CancelPushError>
+    {
+        error!(target: "datagram-codec-stream",
+               "should never call retry_cancel_push");
+
+        Ok(RetryResult::Success(()))
+    }
+
+    fn complete_cancel_push(
+        &mut self,
+        _ctx: &mut Ctx,
+        _err: <Self::CancelPushError as RecoverableError>::Completable
+    ) -> Result<RetryResult<(), Self::CancelPushRetry>, Self::CancelPushError>
+    {
+        error!(target: "datagram-codec-stream",
+               "should never call complete_cancel_push");
+
+        Ok(RetryResult::Success(()))
     }
 }
 
-impl<Encode, Write> Display for DatagramCodecFragError<Encode, Write>
+impl<Ctx, H, Stream> LargeObjStream<Ctx>
+    for DatagramCodecStream<
+        LargeObjMsg<H::HashID>,
+        LargeObjMsg<H::HashID>,
+        Stream,
+        LargeObjMsgCodec<H>,
+        LargeObjMsgCodec<H>
+    >
 where
-    Encode: Display,
-    Write: Display
+    H: Default + HashAlgo,
+    Stream: Write
+{
+    type Frags = OutboundFrags;
+    type Parties = ();
+    type PushFragError =
+        DatagramCodecFragError<CodecStreamError<LargeObjMsgEncodeError, Error>>;
+    type PushFragRetry = Instant;
+
+    fn push_frags(
+        &mut self,
+        ctx: &mut Ctx,
+        id: LargeObjID,
+        frags: &mut Self::Frags
+    ) -> (
+        Result<
+            RetryIndefResult<
+                (Option<Instant>, ()),
+                Self::PushFragRetry,
+                Parties<()>
+            >,
+            Self::PushFragError
+        >,
+        Option<NullPullStreams<()>>
+    ) {
+        match LargeObjMsg::frags(frags, id, 1024)
+            .map_err(|err| DatagramCodecFragError::Frag { err: err })
+        {
+            Ok(RetryResult::Success(Some((msg, when)))) => {
+                let (res, chans) = self.push(ctx, &msg);
+                let res = match res
+                    .map_err(|err| DatagramCodecFragError::Stream { err: err })
+                {
+                    Ok(RetryIndefResult::Success(_)) => {
+                        Ok(RetryIndefResult::Success((Some(when), ())))
+                    }
+                    Ok(RetryIndefResult::Indef(_)) => {
+                        Ok(RetryIndefResult::Indef(Parties::All))
+                    }
+                    Err(err) => Err(err)
+                };
+
+                (res, chans)
+            }
+            Ok(RetryResult::Success(None)) => {
+                (Ok(RetryIndefResult::Success((None, ()))), None)
+            }
+            Ok(RetryResult::Retry(retry)) => {
+                (Ok(RetryIndefResult::Retry(retry)), None)
+            }
+            Err(err) => (Err(err), None)
+        }
+    }
+
+    fn retry_push_frags(
+        &mut self,
+        ctx: &mut Ctx,
+        id: LargeObjID,
+        frags: &mut Self::Frags,
+        _retry: Self::PushFragRetry
+    ) -> (
+        Result<
+            RetryIndefResult<
+                (Option<Instant>, ()),
+                Self::PushFragRetry,
+                Parties<()>
+            >,
+            Self::PushFragError
+        >,
+        Option<NullPullStreams<()>>
+    ) {
+        self.push_frags(ctx, id, frags)
+    }
+
+    fn complete_push_frags(
+        &mut self,
+        ctx: &mut Ctx,
+        id: LargeObjID,
+        frags: &mut Self::Frags,
+        _err: <Self::PushFragError as RecoverableError>::Completable
+    ) -> (
+        Result<
+            RetryIndefResult<
+                (Option<Instant>, ()),
+                Self::PushFragRetry,
+                Parties<()>
+            >,
+            Self::PushFragError
+        >,
+        Option<NullPullStreams<()>>
+    ) {
+        self.push_frags(ctx, id, frags)
+    }
+}
+
+impl<Ctx, H, Stream> LargeObjOfferStream<H::HashID, Ctx>
+    for DatagramCodecStream<
+        LargeObjMsg<H::HashID>,
+        LargeObjMsg<H::HashID>,
+        Stream,
+        LargeObjMsgCodec<H>,
+        LargeObjMsgCodec<H>
+    >
+where
+    H: Default + HashAlgo,
+    Stream: Write
+{
+    type PushOfferError =
+        DatagramCodecFragError<CodecStreamError<LargeObjMsgEncodeError, Error>>;
+    type PushOfferRetry = Instant;
+
+    fn push_offer(
+        &mut self,
+        ctx: &mut Ctx,
+        hash: H::HashID,
+        frags: &mut Self::Frags
+    ) -> (
+        Result<
+            RetryIndefResult<
+                (Option<Instant>, ()),
+                Self::PushOfferRetry,
+                Parties<()>
+            >,
+            Self::PushOfferError
+        >,
+        Option<NullPullStreams<()>>
+    ) {
+        match LargeObjMsg::offer(frags, hash, 1024)
+            .map_err(|err| DatagramCodecFragError::Frag { err: err })
+        {
+            Ok(RetryResult::Success((msg, when))) => {
+                let (res, chans) = self.push(ctx, &msg);
+                let res = match res
+                    .map_err(|err| DatagramCodecFragError::Stream { err: err })
+                {
+                    Ok(RetryIndefResult::Success(_)) => {
+                        Ok(RetryIndefResult::Success((Some(when), ())))
+                    }
+                    Ok(RetryIndefResult::Indef(_)) => {
+                        Ok(RetryIndefResult::Indef(Parties::All))
+                    }
+                    Err(err) => Err(err)
+                };
+
+                (res, chans)
+            }
+            Ok(RetryResult::Retry(retry)) => {
+                (Ok(RetryIndefResult::Retry(retry)), None)
+            }
+            Err(err) => (Err(err), None)
+        }
+    }
+
+    fn retry_push_offer(
+        &mut self,
+        ctx: &mut Ctx,
+        hash: H::HashID,
+        frags: &mut Self::Frags,
+        _retry: Self::PushOfferRetry
+    ) -> (
+        Result<
+            RetryIndefResult<
+                (Option<Instant>, ()),
+                Self::PushOfferRetry,
+                Parties<()>
+            >,
+            Self::PushOfferError
+        >,
+        Option<NullPullStreams<()>>
+    ) {
+        self.push_offer(ctx, hash, frags)
+    }
+
+    fn complete_push_offer(
+        &mut self,
+        ctx: &mut Ctx,
+        hash: H::HashID,
+        frags: &mut Self::Frags,
+        _err: <Self::PushOfferError as RecoverableError>::Completable
+    ) -> (
+        Result<
+            RetryIndefResult<
+                (Option<Instant>, ()),
+                Self::PushOfferRetry,
+                Parties<()>
+            >,
+            Self::PushOfferError
+        >,
+        Option<NullPullStreams<()>>
+    ) {
+        self.push_offer(ctx, hash, frags)
+    }
+}
+
+impl<OutMsg, InMsg, IO, Enc, Dec>
+    DatagramCodecStream<OutMsg, InMsg, IO, Enc, Dec>
+where
+    Enc: DatagramCodec<OutMsg> + Encoder<OutMsg>,
+    IO: Write
+{
+    #[inline]
+    fn push_datagram(
+        &mut self,
+        msg: &OutMsg
+    ) -> Result<
+        RetryResult<(), Infallible>,
+        CodecStreamError<Enc::EncodeError, Error>
+    > {
+        // ISSUE #5: Find a way to avoid repeatedly encoding messages
+        // like this
+        let buf = self
+            .encoder
+            .encode_to_vec(msg)
+            .map_err(|err| CodecStreamError::Codec { err: err })?;
+
+        self.io
+            .write_all(&buf)
+            .map(RetryResult::Success)
+            .map_err(|err| CodecStreamError::IO { err: err })
+    }
+}
+
+impl<OutMsg, InMsg, IO, Enc, Dec>
+    BytestreamCodecStream<OutMsg, InMsg, IO, Enc, Dec>
+where
+    Enc: BytestreamEncoder<OutMsg>,
+    Enc::StreamEncodeError: RecoverableError,
+    IO: Write
+{
+    #[inline]
+    fn push_stream(
+        &mut self,
+        msg: &OutMsg
+    ) -> Result<RetryResult<(), Infallible>, Enc::StreamEncodeError> {
+        self.encoder
+            .encode_to_stream(&mut self.io, msg)
+            .map(|_| RetryResult::Success(()))
+    }
+}
+
+impl Display for CodecBatchID {
+    fn fmt(
+        &self,
+        f: &mut Formatter<'_>
+    ) -> Result<(), std::fmt::Error> {
+        write!(f, "n/a")
+    }
+}
+
+impl<Encode> Display for DatagramCodecFragError<Encode>
+where
+    Encode: Display
 {
     fn fmt(
         &self,
@@ -767,21 +1566,6 @@ where
         match self {
             DatagramCodecFragError::Frag { err } => err.fmt(f),
             DatagramCodecFragError::Stream { err } => err.fmt(f)
-        }
-    }
-}
-impl<Encode, Write> Display for DatagramCodecStreamError<Encode, Write>
-where
-    Encode: Display,
-    Write: Display
-{
-    fn fmt(
-        &self,
-        f: &mut Formatter<'_>
-    ) -> Result<(), std::fmt::Error> {
-        match self {
-            DatagramCodecStreamError::Codec { codec } => codec.fmt(f),
-            DatagramCodecStreamError::IO { err } => err.fmt(f)
         }
     }
 }

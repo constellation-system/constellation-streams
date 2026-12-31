@@ -1,4 +1,4 @@
-// Copyright © 2024-25 The Johns Hopkins Applied Physics Laboratory LLC.
+// Copyright © 2024-26 The Johns Hopkins Applied Physics Laboratory LLC.
 //
 // This program is free software: you can redistribute it and/or
 // modify it under the terms of the GNU Affero General Public License,
@@ -18,15 +18,19 @@
 
 //! Implementation of a [History] instance suitable for unreliable
 //! channel multiplexing.
+
 use std::collections::VecDeque;
+use std::convert::Infallible;
 use std::time::Duration;
 use std::time::Instant;
 
+use constellation_common::config::Create;
 use constellation_common::sched::History;
 
 use crate::config::FarSchedulerConfig;
 
 /// A logistic curve with the integer values precomputed.
+#[derive(Clone)]
 struct LogisticCurve {
     vals: Vec<f32>
 }
@@ -58,6 +62,7 @@ struct FailRecords {
     records: VecDeque<FailRecord>
 }
 
+#[derive(Clone)]
 pub(crate) struct FarHistoryConfig {
     retry_curve: LogisticCurve,
     retry_max_count: usize,
@@ -291,9 +296,9 @@ impl FailRecords {
 impl FarHistory {
     fn compute_score(
         &self,
-        config: &FarHistoryConfig
+        config: &FarHistoryConfig,
+        now: Instant
     ) -> f32 {
-        let now = Instant::now();
         let (goodness, goodness_when) = self.successes.score(
             config.success_decay_rate,
             config.success_max_decay_time,
@@ -315,19 +320,22 @@ impl FarHistory {
     }
 }
 
-impl History for FarHistory {
+impl Create for FarHistory {
     type Config = FarHistoryConfig;
+    type CreateError = Infallible;
 
     #[inline]
-    fn new(config: &FarHistoryConfig) -> Self {
-        FarHistory {
+    fn create(config: FarHistoryConfig) -> Result<Self, Infallible> {
+        Ok(FarHistory {
             successes: SuccessRecords::with_capacity(config.success_max_count),
             failures: FailRecords::with_capacity(config.fail_max_count),
             nretries: 0,
             cached: None
-        }
+        })
     }
+}
 
+impl History for FarHistory {
     #[inline]
     fn success(
         &mut self,
@@ -357,28 +365,14 @@ impl History for FarHistory {
     }
 
     #[inline]
-    fn cache_score(
-        &mut self,
-        config: &FarHistoryConfig
-    ) {
-        if self.cached.is_none() {
-            self.cached = Some(self.compute_score(config))
-        }
-    }
-
-    #[inline]
-    fn clear_score_cache(&mut self) {
-        self.cached = None
-    }
-
-    #[inline]
     fn score(
         &self,
-        config: &FarHistoryConfig
+        config: &FarHistoryConfig,
+        now: Instant
     ) -> f32 {
         match self.cached {
             Some(score) => score,
-            None => self.compute_score(config)
+            None => self.compute_score(config, now)
         }
     }
 

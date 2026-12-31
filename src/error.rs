@@ -1,4 +1,4 @@
-// Copyright © 2024-25 The Johns Hopkins Applied Physics Laboratory LLC.
+// Copyright © 2024-26 The Johns Hopkins Applied Physics Laboratory LLC.
 //
 // This program is free software: you can redistribute it and/or
 // modify it under the terms of the GNU Affero General Public License,
@@ -17,56 +17,45 @@
 // <https://www.gnu.org/licenses/>.
 
 //! Error-management utilities.
+//!
+//! This module contains several common error types used throughout
+//! this package.
 use std::convert::Infallible;
+use std::fmt::Debug;
 use std::fmt::Display;
 use std::fmt::Formatter;
-use std::io::ErrorKind;
 
+use constellation_common::error::CodecStreamError;
 use constellation_common::error::ErrorScope;
+use constellation_common::error::RecoverableError;
 use constellation_common::error::ScopedError;
+use constellation_common::lazy::LazyInitVec;
 
 use crate::stream::CompoundBatchID;
 
-/// Type for errors that can be returned from batching functionality
-/// in [PushStream](crate::stream::PushStream) and its sub-traits.
-///
-/// The essential combinators for streams (particularly
-/// multicasting) often involve reconciling errors that may occur on
-/// multiple streams.  To do this effectively, it is necessary to
-/// identify which errors can be recovered versus which cannot, and to
-/// then decompose and reconstruct error types to separate recoverable
-/// and non-recoverable errors into separate types for the combined
-/// streams.
-///
-/// A prime example of this is [std::io::Error], which includes a
-/// number of non-recoverable conditions, but also includes
-/// [Interrupted](ErrorKind::Interrupted) and
-/// [WouldBlock](ErrorKind::WouldBlock).
-///
-/// This trait represents the splitting portion of this process.
-pub trait BatchError: Sized {
-    /// Type of permanent errors.
-    type Permanent: Display + ScopedError;
-    /// Type of errors that can be retried.
-    type Completable;
-
-    /// Project this into a completable and permanent portion.
-    fn split(self) -> (Option<Self::Completable>, Option<Self::Permanent>);
-}
-
+/// Trait for errors that may contain specific information.
 pub trait ErrorReportInfo<Info> {
+    /// Extract the information from the error, if it exists.
     fn report_info(&self) -> Option<Info>;
 }
 
 /// Common type of errors that can occur with compound batches.
 ///
 /// This is a convenience type for any implementations that use
-/// [CompoundBatches](crate::stream::CompoundBatches).
+/// [`CompoundBatches`](crate::stream::CompoundBatches).
+///
+/// # Type Parameters
+///
+/// - `Idx`: Type of indexes.
+///
+/// - `Success`: Type of information recorded for successes.
+///
+/// - `Err`: Type of information recorded for errors.
 #[derive(Debug)]
 pub enum CompoundBatchError<Idx, Success, Err> {
     /// An error occurred in the underlying batch function.
     Batch {
-        /// An [ErrorSet] representing the errors that occurred in the
+        /// An [`ErrorSet`] representing the errors that occurred in the
         /// batch function.
         errs: ErrorSet<Idx, Success, Err>
     },
@@ -81,11 +70,19 @@ pub enum CompoundBatchError<Idx, Success, Err> {
 /// performing a batch operation.
 ///
 /// This type represents a common idiom used in the implementation of
-/// [PushStream](crate::stream::PushStream) combinators, particularly
+/// [`PushStream`](crate::stream::PushStream) combinators, particularly
 /// those that involve multiple sub-streams.  It is often necessary to
 /// collect results from an operation that contain a mix of successes
 /// and errors, so that the call can be either retried or aborted.
 /// This type implements this functionality.
+///
+/// # Type Parameters
+///
+/// - `Idx`: Type of indexes.
+///
+/// - `Success`: Type of information recorded for successes.
+///
+/// - `Err`: Type of information recorded for errors.
 #[derive(Debug)]
 pub struct ErrorSet<Idx, Success, Err> {
     /// Successes that occurred for each index.
@@ -94,10 +91,10 @@ pub struct ErrorSet<Idx, Success, Err> {
     errors: Vec<(Idx, Err)>
 }
 
-/// Wrapper around a [BatchError] that contains a set of parties.
+/// Wrapper around a [`RecoverableError`] that contains a set of parties.
 ///
 /// This is useful for some implementations of
-/// [PushStreamSharedSingle](crate::stream::PushStreamSharedSingle).
+/// [`PushStreamSharedSingle`](crate::stream::PushStreamSharedSingle).
 #[derive(Debug)]
 pub struct PartiesBatchError<Parties, Err> {
     /// Set of parties.
@@ -107,6 +104,7 @@ pub struct PartiesBatchError<Parties, Err> {
 }
 
 /// Wrapper for errors that need to indicate no selection was made.
+#[derive(Debug)]
 pub enum SelectionsError<Inner, Info> {
     /// Underlying error type.
     Inner {
@@ -117,6 +115,20 @@ pub enum SelectionsError<Inner, Info> {
     NoSelections {
         /// Information about selections.
         info: Info
+    }
+}
+
+impl<Codec, IO, T> ErrorReportInfo<T> for CodecStreamError<Codec, IO>
+where
+    Codec: ErrorReportInfo<T>
+{
+    #[inline]
+    fn report_info(&self) -> Option<T> {
+        if let CodecStreamError::Codec { err } = self {
+            err.report_info()
+        } else {
+            None
+        }
     }
 }
 
@@ -132,9 +144,10 @@ where
     }
 }
 
-impl<Inner, Info> BatchError for SelectionsError<Inner, Info>
+impl<Inner, Info> RecoverableError for SelectionsError<Inner, Info>
 where
-    Inner: BatchError
+    Inner: RecoverableError,
+    Info: Debug
 {
     type Completable = Inner::Completable;
     type Permanent = SelectionsError<Inner::Permanent, Info>;
@@ -153,16 +166,6 @@ where
                 (None, Some(SelectionsError::NoSelections { info: info }))
             }
         }
-    }
-}
-
-impl BatchError for Infallible {
-    type Completable = Infallible;
-    type Permanent = Infallible;
-
-    #[inline]
-    fn split(self) -> (Option<Self::Completable>, Option<Self::Permanent>) {
-        (None, Some(self))
     }
 }
 
@@ -195,6 +198,13 @@ impl<T> ErrorReportInfo<T> for Infallible {
 }
 
 impl<Parties, Err> PartiesBatchError<Parties, Err> {
+    /// Create a `PartiesBatchError` from its components.
+    ///
+    /// # Parameters
+    ///
+    /// - `parties`: The parties.
+    ///
+    /// - `error`: The error.
     #[inline]
     pub fn new(
         parties: Parties,
@@ -206,33 +216,30 @@ impl<Parties, Err> PartiesBatchError<Parties, Err> {
         }
     }
 
+    /// Decompose this `PartiesBatchError` into its components.
+    ///
+    /// # Return Value
+    ///
+    /// Returns a tuple consisting of the following:
+    ///
+    /// 1. The parties.
+    ///
+    /// 1. The error.
     #[inline]
     pub fn take(self) -> (Parties, Err) {
         (self.parties, self.err)
     }
 
+    /// Decompose this `PartiesBatchError` into just the parties.
     #[inline]
     pub fn take_parties(self) -> Parties {
         self.parties
     }
 }
 
-impl BatchError for std::io::Error {
-    type Completable = ();
-    type Permanent = std::io::Error;
-
-    #[inline]
-    fn split(self) -> (Option<Self::Completable>, Option<Self::Permanent>) {
-        match self.kind() {
-            ErrorKind::WouldBlock | ErrorKind::Interrupted => (Some(()), None),
-            _ => (None, Some(self))
-        }
-    }
-}
-
-impl<Parties, Err> BatchError for PartiesBatchError<Parties, Err>
+impl<Parties, Err> RecoverableError for PartiesBatchError<Parties, Err>
 where
-    Err: BatchError
+    Err: RecoverableError
 {
     type Completable = PartiesBatchError<Parties, Err::Completable>;
     type Permanent = Err::Permanent;
@@ -266,11 +273,12 @@ where
     }
 }
 
-impl<Idx, Success, Err> BatchError for CompoundBatchError<Idx, Success, Err>
+impl<Idx, Success, Err> RecoverableError
+    for CompoundBatchError<Idx, Success, Err>
 where
-    Err: BatchError,
-    Success: Clone,
-    Idx: Clone + Display
+    Err: RecoverableError,
+    Success: Clone + Debug,
+    Idx: Clone + Debug + Display
 {
     type Completable = ErrorSet<Idx, Success, Err::Completable>;
     type Permanent = CompoundBatchError<Idx, Success, Err::Permanent>;
@@ -310,11 +318,11 @@ where
     }
 }
 
-impl<Idx, Success, Err> BatchError for ErrorSet<Idx, Success, Err>
+impl<Idx, Success, Err> RecoverableError for ErrorSet<Idx, Success, Err>
 where
-    Err: BatchError,
-    Success: Clone,
-    Idx: Clone + Display
+    Err: RecoverableError,
+    Success: Clone + Debug,
+    Idx: Clone + Debug + Display
 {
     type Completable = ErrorSet<Idx, Success, Err::Completable>;
     type Permanent = ErrorSet<Idx, Success, Err::Permanent>;
@@ -323,49 +331,27 @@ where
     fn split(self) -> (Option<Self::Completable>, Option<Self::Permanent>) {
         let ErrorSet { successes, errors } = self;
         let len = errors.len();
-        let mut permanents: Option<Vec<(Idx, Err::Permanent)>> = None;
-        let mut completables: Option<Vec<(Idx, Err::Completable)>> = None;
+        let mut permanents = LazyInitVec::new(len);
+        let mut completables = LazyInitVec::new(len);
 
         for (idx, err) in errors {
             let (completable, permanent) = err.split();
 
             if let Some(completable) = completable {
-                match &mut completables {
-                    Some(completables) => {
-                        completables.push((idx.clone(), completable))
-                    }
-                    None => {
-                        let mut vec = Vec::with_capacity(len);
-
-                        vec.push((idx.clone(), completable));
-
-                        completables = Some(vec)
-                    }
-                }
+                completables.push((idx.clone(), completable))
             }
 
             if let Some(permanent) = permanent {
-                match &mut permanents {
-                    Some(permanents) => {
-                        permanents.push((idx.clone(), permanent))
-                    }
-                    None => {
-                        let mut vec = Vec::with_capacity(len);
-
-                        vec.push((idx.clone(), permanent));
-
-                        permanents = Some(vec)
-                    }
-                }
+                permanents.push((idx.clone(), permanent))
             }
         }
 
-        let completable = completables.map(|completables| ErrorSet {
+        let completable = completables.take().map(|completables| ErrorSet {
             successes: successes.clone(),
             errors: completables
         });
-        let permanent = permanents.map(|permanents| ErrorSet {
-            successes: successes.clone(),
+        let permanent = permanents.take().map(|permanents| ErrorSet {
+            successes: successes,
             errors: permanents
         });
 
@@ -374,6 +360,13 @@ where
 }
 
 impl<Idx, Success, Err> ErrorSet<Idx, Success, Err> {
+    /// Create an `ErrorSet` from its components.
+    ///
+    /// # Parameters
+    ///
+    /// - `successes`: The indexes and information for successes.
+    ///
+    /// - `errors`: The indexes and information for errors.
     #[inline]
     pub fn create(
         successes: Vec<(Idx, Success)>,
@@ -385,16 +378,27 @@ impl<Idx, Success, Err> ErrorSet<Idx, Success, Err> {
         }
     }
 
+    /// Get the indexes and information for successes.
     #[inline]
     pub fn successes(&self) -> &[(Idx, Success)] {
         &self.successes
     }
 
+    /// Get the indexes and information for errors.
     #[inline]
     pub fn errors(&self) -> &[(Idx, Err)] {
         &self.errors
     }
 
+    /// Decompose an `ErrorSet` into its components.
+    ///
+    /// # Return Value
+    ///
+    /// Returns a tuple consisting of the following:
+    ///
+    /// 1. The indexes and information for successes.
+    ///
+    /// 1. The indexes and information for errors.
     #[inline]
     pub fn take(self) -> (Vec<(Idx, Success)>, Vec<(Idx, Err)>) {
         (self.successes, self.errors)
